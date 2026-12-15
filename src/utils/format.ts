@@ -229,3 +229,102 @@ export function computeSummaryByMonth(
 
   return out;
 }
+
+export interface ReplenishmentSuggestion {
+  key: string;
+  displayName: string;
+  purchaseCount: number;
+  avgCycleDays: number;
+  lastDate: string;
+  daysSinceLast: number;
+  daysUntilNext: number;
+  urgencyRatio: number;
+  status: 'overdue' | 'soon' | 'ok';
+  lastMerchant: string;
+  lastPrice: number;
+}
+
+/**
+ * Analyzes purchase frequency across successive receipts to predict
+ * which products are likely running out and need to be bought soon.
+ */
+export function computeReplenishmentSuggestions(
+  receipts: ReceiptRecord[],
+  todayISO = toISODate()
+): ReplenishmentSuggestion[] {
+  const map = new Map<
+    string,
+    {
+      displayName: string;
+      events: Map<string, { date: string; merchant: string; price: number }>;
+    }
+  >();
+
+  for (const rec of receipts) {
+    for (const it of rec.items) {
+      const key = it.normalizedName || normalizeProductName(it.name);
+      if (!key) continue;
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { displayName: it.name, events: new Map() };
+        map.set(key, entry);
+      }
+      // Keep one observation per calendar date so buying 2 packs same day counts as 1 trip
+      const prev = entry.events.get(rec.date);
+      if (!prev) {
+        entry.events.set(rec.date, {
+          date: rec.date,
+          merchant: rec.merchant,
+          price: it.totalPrice,
+        });
+      }
+      entry.displayName = it.name;
+    }
+  }
+
+  const results: ReplenishmentSuggestion[] = [];
+
+  for (const [key, entry] of map.entries()) {
+    const sorted = Array.from(entry.events.values()).sort((a, b) => a.date.localeCompare(b.date));
+    if (sorted.length < 2) continue;
+
+    const intervals: number[] = [];
+    for (let i = 1; i < sorted.length; i++) {
+      const diff = daysBetweenISO(sorted[i - 1].date, sorted[i].date);
+      if (diff >= 1) intervals.push(diff);
+    }
+    if (intervals.length === 0) continue;
+
+    const avgCycleDays = Math.max(
+      2,
+      Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length)
+    );
+    const last = sorted[sorted.length - 1];
+    const daysSinceLast = Math.max(0, daysBetweenISO(last.date, todayISO));
+    const daysUntilNext = avgCycleDays - daysSinceLast;
+    const urgencyRatio = daysSinceLast / avgCycleDays;
+
+    const status: ReplenishmentSuggestion['status'] =
+      daysUntilNext <= 0 || urgencyRatio >= 1
+        ? 'overdue'
+        : daysUntilNext <= 3 || urgencyRatio >= 0.8
+        ? 'soon'
+        : 'ok';
+
+    results.push({
+      key,
+      displayName: entry.displayName,
+      purchaseCount: sorted.length,
+      avgCycleDays,
+      lastDate: last.date,
+      daysSinceLast,
+      daysUntilNext,
+      urgencyRatio,
+      status,
+      lastMerchant: last.merchant,
+      lastPrice: last.price,
+    });
+  }
+
+  return results.sort((a, b) => b.urgencyRatio - a.urgencyRatio || b.purchaseCount - a.purchaseCount);
+}

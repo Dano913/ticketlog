@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Camera,
@@ -6,6 +6,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  ShoppingCart,
   Sparkles,
   Trash2,
   Upload,
@@ -19,6 +20,7 @@ import {
 } from '../types/tickets';
 import {
   addDaysISO,
+  computeReplenishmentSuggestions,
   formatEUR,
   guessGroceryMetadata,
   normalizeProductName,
@@ -65,6 +67,14 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate }) => {
   const [hasDraft, setHasDraft] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'warn' | 'err'; msg: string } | null>(
     null
+  );
+
+  const dueToBuy = useMemo(
+    () =>
+      computeReplenishmentSuggestions(state.receipts).filter(
+        (s) => s.status === 'overdue' || s.status === 'soon'
+      ),
+    [state.receipts]
   );
 
   const processFile = async (file: File) => {
@@ -240,6 +250,30 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate }) => {
           Fotografía el ticket en el súper, sube un PDF digital (Mercadona/Lidl/Carrefour) o pega el texto
         </p>
       </div>
+
+      {dueToBuy.length > 0 && !hasDraft && (
+        <div className="rounded-2xl bg-zinc-900 border border-amber-400/30 px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-zinc-200 min-w-0">
+            <ShoppingCart className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="truncate">
+              Probablemente toca reponer:{' '}
+              <strong>
+                {dueToBuy
+                  .slice(0, 2)
+                  .map((d) => d.displayName)
+                  .join(', ')}
+              </strong>
+              {dueToBuy.length > 2 ? ` y ${dueToBuy.length - 2} más` : ''}
+            </span>
+          </div>
+          <button
+            onClick={() => onNavigate('fridge')}
+            className="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 font-bold text-xs shrink-0 cursor-pointer"
+          >
+            Ver lista
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <div

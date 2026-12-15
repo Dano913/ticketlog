@@ -29,7 +29,7 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'scan', label: 'Escanear Ticket', shortLabel: 'Escanear', icon: ScanLine },
   { id: 'tickets', label: 'Mis Tickets', shortLabel: 'Tickets', icon: ReceiptText },
-  { id: 'fridge', label: 'Nevera & Frescos', shortLabel: 'Nevera', icon: Refrigerator },
+  { id: 'fridge', label: 'Nevera & Lista', shortLabel: 'Lista/Frío', icon: Refrigerator },
   { id: 'prices', label: 'Precios & Cesta', shortLabel: 'Precios', icon: ShoppingBasket },
   { id: 'settings', label: 'Ajustes & Gist', shortLabel: 'Ajustes', icon: Settings },
 ];
