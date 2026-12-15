@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <rect width="256" height="256" rx="56" fill="#09090b"/>
+  <rect x="16" y="16" width="224" height="224" rx="44" fill="url(#bg)" stroke="#27272a" stroke-width="4"/>
+  <!-- Scan frame -->
+  <path d="M48 76V56a12 12 0 0 1 12-12h20M176 44h20a12 12 0 0 1 12 12v20M208 180v20a12 12 0 0 1-12 12h-20M80 212H60a12 12 0 0 1-12-12v-20" stroke="#f59e0b" stroke-width="10" stroke-linecap="round"/>
+  <!-- Receipt body -->
+  <path d="M84 74h88v108l-14-10-15 10-15-10-15 10-15-10-14 10V74Z" fill="#18181b" stroke="#10b981" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M104 104h48M104 126h34M104 148h24" stroke="#e4e4e7" stroke-width="8" stroke-linecap="round"/>
+  <!-- Scan laser -->
+  <path d="M62 128h132" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 8"/>
+  <defs>
+    <linearGradient id="bg" x1="24" y1="24" x2="232" y2="232" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#18181b"/>
+      <stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+  </defs>
+</svg>
