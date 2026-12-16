@@ -213,7 +213,7 @@ export const FridgeView: React.FC = () => {
                   Aún no hay suficientes tickets repetidos para calcular frecuencias
                 </p>
                 <p className="text-xs text-zinc-500">
-                  En cuanto un mismo producto aparezca en al menos <strong>2 tickets en fechas distintas</strong>, TicketLog calculará cada cuántos días lo compras y te avisará cuando toque reponerlo.
+                  En cuanto un mismo producto aparezca en al menos <strong>2 tickets en fechas distintas</strong>, Cesto calculará cada cuántos días lo compras y te avisará cuando toque reponerlo.
                 </p>
               </div>
             ) : (

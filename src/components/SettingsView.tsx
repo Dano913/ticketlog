@@ -211,7 +211,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
         </div>
 
         <p className="text-xs text-zinc-400">
-          Usa el <strong>mismo Gist ID y Token</strong> en TicketLog, Turnos Prosegur y Finanzas para que todos los módulos se combinen automáticamente sin backend.
+          Usa el <strong>mismo Gist ID y Token</strong> en Cesto, Leson y Velt para que todos los módulos se combinen automáticamente sin backend.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -313,7 +313,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
           <div className="flex items-center gap-3">
             <Smartphone className="w-5 h-5 text-amber-400" />
             <div>
-              <h3 className="font-bold text-sm text-white">Instalar TicketLog como App (PWA)</h3>
+              <h3 className="font-bold text-sm text-white">Instalar Cesto como App (PWA)</h3>
               <p className="text-xs text-zinc-400">Acceso directo independiente en PC o móvil</p>
             </div>
           </div>

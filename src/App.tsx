@@ -66,12 +66,14 @@ const TicketLogShell: React.FC = () => {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-zinc-800/80 bg-zinc-950/95 px-4 py-6 z-30">
         <div className="flex items-center gap-3 px-2 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
-            <ScanLine className="w-5 h-5 text-zinc-950 stroke-[2.5]" />
-          </div>
+          <img
+            src="./cesto-ticket-192.png"
+            alt="Cesto"
+            className="w-10 h-10 rounded-xl shadow-lg shadow-amber-500/20"
+          />
           <div>
             <h1 className="font-extrabold text-lg tracking-tight text-white leading-none">
-              TicketLog
+              Cesto
             </h1>
             <p className="text-[11px] text-zinc-500 mt-0.5">Tickets, Nevera &amp; Precios</p>
           </div>
@@ -135,10 +137,8 @@ const TicketLogShell: React.FC = () => {
         {/* Mobile Header */}
         <header className="md:hidden sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-lg border-b border-zinc-800/80 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-emerald-500 flex items-center justify-center">
-              <ScanLine className="w-4 h-4 text-zinc-950 stroke-[2.5]" />
-            </div>
-            <span className="font-extrabold text-base tracking-tight text-white">TicketLog</span>
+            <img src="./cesto-ticket-192.png" alt="Cesto" className="w-8 h-8 rounded-lg" />
+            <span className="font-extrabold text-base tracking-tight text-white">Cesto</span>
             {hasCloudSync && (
               <Cloud
                 className={`w-3.5 h-3.5 ${
