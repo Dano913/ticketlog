@@ -9,7 +9,7 @@
 ## 2. Scope and risk
 
 - **Critical flows**: extracción de tickets (QR/OCR/PDF/IA), persistencia y
-  backup, cálculo de precios/inflación/caducidades, sync/merge Gist,
+  backup, cálculo de precios/inflación/caducidades, sync Personal OS / merge,
   compartición de `summaryByMonth` con Velt.
 - **Main risks**: tickets mal parseados, pérdida/duplicación en sync,
   regresiones en precios/categorías, fuga de token/datos de compra.
@@ -21,10 +21,9 @@
   (457 ms); PWA precachea 12 entradas; avisos de chunks >500 kB
   (`pdf.worker` 1.232,30 kB, `index` 621,32 kB / 159,33 kB gzip).
 - **Lint**: no configurado todavía.
-- **Unit tests (sync)**: `npm test` (`src/utils/syncCrypto.test.ts`, runner nativo de Node 24, 11 tests):
-  pairing v2 sin token, prefijos cruzados, legacy v1, rechazo de códigos inválidos, AES-GCM
-  ida/vuelta, sal/IV únicos, frase incorrecta/manipulación, sobre/legacy y `schemaVersion`.
-  Resultado 2026-12-22: **11 passed (~1.0 s)**.
+- **Unit tests (sync)**: `npm test` (`src/utils/syncCrypto.test.ts`, runner nativo de Node 24, 12 tests):
+  pairing/cifrado AES-GCM (ida/vuelta, sal/IV únicos, manipulación, legacy, `schemaVersion`) y cliente API de sync (pairing, GET/PUT, conflicto).
+  Resultado 2026-12-22: **12 passed (~1.0 s)**.
 - **Unit tests (lógica de app)**: pendientes; candidatos `utils/format.ts`, `utils/sync.ts`
   (merge/backup/pairing) y parsers de `utils/scanner.ts` con fixtures (texto,
   PDF, QR) sin cámara.
@@ -37,7 +36,7 @@ Configurados en `.pos-quality.json` y ejecutables con
 
 | Gate | Command | Evidence 2026-12-22 |
 |---|---|---|
-| test | `npm test` | 11 passed, ~1.0 s |
+| test | `npm test` | 12 passed, ~1.0 s |
 | build | `npm run build` | exit 0, 457 ms |
 
 Comprobaciones del framework: proyecto registrado, Git, secretos, `.env` no

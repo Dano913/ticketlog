@@ -3,18 +3,16 @@ import { computeSummaryByMonth } from './format';
 import {
   SYNC_SCHEMA_VERSION,
   assertSupportedSchemaVersion,
-  decodePairingCodeAny,
   decryptRemoteJson,
-  encodePairingCodeV2,
-  serializeEncryptedJson,
-  type DecodedPairingCode,
+  encryptPayload,
+  syncApiGet,
+  syncApiPut,
 } from './syncCrypto';
 
-export const TICKETS_GIST_FILENAME = 'tickets_compra.json';
+export const SYNC_APP_ID = 'tickets';
 const SYNC_PREFIX = 'TICKETLOG1:';
-const PAIR_PREFIX = 'TICKETLOGPAIR:';
 
-function sanitizeForGist(state: TicketAppState): TicketAppState & { schemaVersion: number } {
+function sanitizeForSync(state: TicketAppState): TicketAppState & { schemaVersion: number } {
   return {
     schemaVersion: SYNC_SCHEMA_VERSION,
     module: 'tickets',
@@ -26,20 +24,11 @@ function sanitizeForGist(state: TicketAppState): TicketAppState & { schemaVersio
     summaryByMonth: computeSummaryByMonth(state.receipts),
     settings: {
       autoCloudSync: state.settings.autoCloudSync,
-      gistId: state.settings.gistId,
       githubToken: undefined,
+      gistId: undefined,
       visionApiKey: undefined,
     },
   };
-}
-
-/** El código v2 solo transfiere el Gist ID (nunca el token ni la frase). */
-export function encodePairingCode(gistId: string): string {
-  return encodePairingCodeV2(PAIR_PREFIX, gistId);
-}
-
-export function decodePairingCode(raw: string): DecodedPairingCode {
-  return decodePairingCodeAny(raw);
 }
 
 export function mergeTicketStates(
@@ -78,15 +67,15 @@ export function mergeTicketStates(
     settings: {
       ...remote.settings,
       ...local.settings,
-      githubToken: local.settings.githubToken,
-      gistId: local.settings.gistId || remote.settings.gistId,
+      githubToken: undefined,
+      gistId: undefined,
       visionApiKey: local.settings.visionApiKey,
     },
   };
 }
 
 export async function encodeBackupCode(state: TicketAppState): Promise<string> {
-  const json = JSON.stringify(sanitizeForGist(state));
+  const json = JSON.stringify(sanitizeForSync(state));
   const bytes = new TextEncoder().encode(json);
   if (typeof CompressionStream !== 'undefined') {
     try {
@@ -140,153 +129,73 @@ export async function decodeBackupCode(raw: string): Promise<TicketAppState> {
   return parsed;
 }
 
-function ghHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token.trim()}`,
-    Accept: 'application/vnd.github+json',
-    'Content-Type': 'application/json',
-  };
-}
-
-export interface GistSyncResult {
+export interface SyncResult {
   ok: boolean;
   state?: TicketAppState;
-  gistId?: string;
+  version?: number;
   notInitialized?: boolean;
   legacyPlaintext?: boolean;
+  conflict?: boolean;
+  currentVersion?: number;
   error?: string;
 }
 
-export async function pushTicketsGist(
+export async function pushTicketsSync(
   token: string,
-  gistId: string,
   state: TicketAppState,
-  passphrase: string
-): Promise<GistSyncResult> {
-  if (!token.trim()) return { ok: false, error: 'Introduce tu GitHub Token (permiso gist).' };
+  passphrase: string,
+  baseVersion?: number
+): Promise<SyncResult> {
   if (!passphrase.trim()) {
     return { ok: false, error: 'Configura la frase de cifrado de sincronización en Ajustes.' };
   }
-
-  const safe = sanitizeForGist({ ...state, settings: { ...state.settings, gistId } });
-
-  let content: string;
+  const safe = sanitizeForSync(state);
+  let payload: unknown;
   try {
-    content = await serializeEncryptedJson(safe, passphrase);
+    payload = await encryptPayload(safe, passphrase);
   } catch (err) {
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'No se pudo cifrar el contenido.',
     };
   }
-
-  if (!gistId.trim()) {
-    try {
-      const res = await fetch('https://api.github.com/gists', {
-        method: 'POST',
-        headers: ghHeaders(token),
-        body: JSON.stringify({
-          description: 'Ecosistema Personal — Datos privados cifrados (Tickets + Finanzas)',
-          public: false,
-          files: {
-            [TICKETS_GIST_FILENAME]: { content },
-          },
-        }),
-      });
-      if (!res.ok) {
-        return {
-          ok: false,
-          error:
-            res.status === 401
-              ? 'Token de GitHub inválido o sin permiso "gist".'
-              : `Error GitHub (${res.status})`,
-        };
-      }
-      const data = (await res.json()) as { id?: string };
-      if (!data.id) return { ok: false, error: 'GitHub no devolvió Gist ID.' };
-      return { ok: true, gistId: data.id };
-    } catch {
-      return { ok: false, error: 'Sin conexión con GitHub.' };
-    }
+  const res = await syncApiPut(token, SYNC_APP_ID, SYNC_SCHEMA_VERSION, payload, baseVersion);
+  if (!res.ok) {
+    return {
+      ok: false,
+      conflict: res.conflict,
+      currentVersion: res.currentVersion,
+      error: res.error,
+    };
   }
-
-  try {
-    const res = await fetch(`https://api.github.com/gists/${gistId.trim()}`, {
-      method: 'PATCH',
-      headers: ghHeaders(token),
-      body: JSON.stringify({
-        files: {
-          [TICKETS_GIST_FILENAME]: { content },
-        },
-      }),
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        error:
-          res.status === 404
-            ? 'Gist ID no encontrado.'
-            : res.status === 401
-            ? 'Token inválido o caducado.'
-            : `Error al guardar en Gist (${res.status}).`,
-      };
-    }
-    return { ok: true, gistId: gistId.trim() };
-  } catch {
-    return { ok: false, error: 'Sin conexión con GitHub.' };
-  }
+  return { ok: true, version: res.version };
 }
 
-export async function pullTicketsGist(
+export async function pullTicketsSync(
   token: string,
-  gistId: string,
   passphrase: string
-): Promise<GistSyncResult> {
-  if (!token.trim() || !gistId.trim()) {
-    return { ok: false, error: 'Falta GitHub Token o Gist ID.' };
-  }
-  let content = '';
-  try {
-    const res = await fetch(`https://api.github.com/gists/${gistId.trim()}`, {
-      method: 'GET',
-      headers: ghHeaders(token),
-      cache: 'no-store',
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        error:
-          res.status === 404
-            ? 'Gist no encontrado en GitHub.'
-            : `Error al leer Gist (${res.status}).`,
-      };
-    }
-    const data = (await res.json()) as { files?: Record<string, { content?: string }> };
-    const fileObj = data.files?.[TICKETS_GIST_FILENAME];
-    if (!fileObj?.content) {
-      // Shared Gist exists (e.g. created by CashLog) but doesn't have tickets_compra.json yet!
-      return { ok: true, notInitialized: true, gistId: gistId.trim() };
-    }
-    content = fileObj.content;
-  } catch {
-    return { ok: false, error: 'Sin conexión con GitHub.' };
-  }
-
+): Promise<SyncResult> {
+  const res = await syncApiGet(token, SYNC_APP_ID);
+  if (!res.ok) return { ok: false, error: res.error };
+  if (res.notFound) return { ok: true, notInitialized: true, version: 0 };
   let remote: TicketAppState;
   let legacyPlaintext = false;
   try {
-    const parsed = await decryptRemoteJson<TicketAppState>(content, passphrase);
+    const parsed = await decryptRemoteJson<TicketAppState>(
+      JSON.stringify(res.payload),
+      passphrase
+    );
     assertSupportedSchemaVersion(parsed.data);
     remote = parsed.data;
     legacyPlaintext = parsed.legacyPlaintext;
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'No se pudo descifrar el Gist.',
+      error: err instanceof Error ? err.message : 'No se pudo descifrar el contenido remoto.',
     };
   }
   if (!remote || !Array.isArray(remote.receipts)) {
-    return { ok: false, error: 'Formato inválido en tickets_compra.json.' };
+    return { ok: false, error: 'Formato inválido en los datos de Tickets.' };
   }
-  return { ok: true, state: remote, gistId: gistId.trim(), legacyPlaintext };
+  return { ok: true, state: remote, version: res.version, legacyPlaintext };
 }

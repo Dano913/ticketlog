@@ -20,7 +20,7 @@
 - **Estado**: `TicketContext.tsx` (~429) con `localStorage`
   (`ticketlog_app_v1`).
 - **Lógica**: `utils/scanner.ts` (~987; cámara/QR/OCR/PDF/IA),
-  `utils/sync.ts` (~258; Gist y pairing), `utils/format.ts` (~330).
+  `utils/sync.ts` (+258; sync Personal OS y backup), `utils/format.ts` (~330).
 - **Datos/tipos**: `data/defaults.ts` (~242), `types/tickets.ts` (~96).
 - **Despliegue**: GitHub Pages vía `publicar.sh` (`gh-pages`, `push --force`);
   PWA con service worker.
@@ -29,25 +29,19 @@
 
 | Component | Responsibility | Inputs/Outputs | Notes |
 |---|---|---|---|
-| `TicketContext` | Estado global, tickets/nevera/precios y sync | localStorage/Gist | Lógica a testear |
+| `TicketContext` | Estado global, tickets/nevera/precios y sync | localStorage / API Personal OS | Lógica a testear |
 | `ScanView`/`CameraModal` | Captura y edición de tickets | Cámara/PDF/texto/QR | Monolito a dividir |
 | `PricesView` | Precios, inflación personal y cesta | Tickets | Vista más grande |
 | `FridgeView` | Nevera/caducidades y reposición | Tickets/productos | — |
 | `utils/scanner` | Extracción local/IA de tickets | Imagen/PDF/texto | Parsers candidatos a tests |
-| `utils/sync` | Merge Gist, backup y pairing | JSON local/Gist | Rediseño de seguridad pendiente |
+| `utils/sync` | Merge de estados, backup y sync versionado | JSON local / API Personal OS | Cifrado AES-GCM en cliente |
 
 ## 4. Data and security
 
-- Persistencia local en navegador; backup `TICKETLOG1:`; PWA offline.
-- Gist privado compartido con Velt (mismo token/Gist):
-  `tickets_compra.json` con `summaryByMonth` consumido por finanzas.
-- Riesgos: token GitHub y API key de visión en `localStorage`; pairing
-  `*PAIR:` Base64 con `{token, gistId}` (no cifrado); tickets en Gist sin
-  cifrado; imágenes/PDF enviados a proveedores IA de terceros si se activa;
-  contrato compartido sin esquema versionado formal.
-- Sin secretos en Git; localStorage/Gist fuera de `backup-nucleo`.
-
-- **Fase 1 ADR-007 (2026-12-22)**: pairing v2 (`TICKETLOGPAIR:`) solo con `{v:2, g}` (sin token); códigos legacy v1 aceptados temporalmente con aviso; contenido del Gist cifrado AES-GCM/PBKDF2-SHA256 con sobre versionado `pos-sync` (`schemaVersion: 1`); token y clave de visión IA y frase de cifrado se guardan solo en `sessionStorage` (se migran desde `localStorage` y se eliminan de ahí). OCR/PDF local por defecto; IA de visión opt-in por ticket.
+- Persistencia local en navegador; export/import JSON manual; PWA offline.
+- **Sync Personal OS (Fase 2 ADR-007/ADR-008)**: `POST /auth/pair` con código de un solo uso generado en el PC (`pos sync pair --device "..." --scope tickets`) → token de dispositivo con scopes guardado solo en `sessionStorage`; `GET/PUT /sync/tickets` versionado (`baseVersion` → 409) con payload cifrado AES-GCM 256 + PBKDF2-SHA256 (sobre `pos-sync` v1, `schemaVersion: 1`) y frase de cifrado en `sessionStorage` (misma en Leson/Cesto/Velt para compartir datos). La app ya no usa GitHub Gist ni tokens de terceros. clave de visión IA sigue solo en `sessionStorage`.
+- Servicio backend: `https://cachyos-dano.taildff672.ts.net:11443` (Tailscale, solo tailnet), auth central mínima, tokens revocables y auditoría (ver `docs/architecture/sync-service.md` del framework).
+- Riesgos residuales: token/frase y clave de visión IA en `sessionStorage` (se pierden al cerrar la pestaña; exposición ante XSS mientras siga abierta); imágenes/PDF de tickets a IA de terceros solo con opt-in; sin OIDC/MFA ni PostgreSQL todavía (evolución Fase 3/4).
 
 ## 5. Quality attributes
 
@@ -62,8 +56,8 @@
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Pairing Base64 expone token/Gist | Alto | Rediseño sync/pairing (propuesta común) |
-| Tickets/datos de compra sin cifrar | Alto | Cifrado cliente o backend propio |
+| Token/frase en sesión expuestos ante XSS | Medio | sessionStorage + HTTPS Tailscale; no persistir en localStorage |
+| Tickets/datos de compra en tránsito/reposo | Medio | TLS Tailscale + cifrado AES-GCM cliente |
 | Sin lint ni tests (scanner crítico) | Medio | Añadir oxlint/Vitest y fixtures |
 | Monolitos (`PricesView`, `ScanView`, `scanner.ts`) | Medio | Refactor incremental con tests |
 | `publicar.sh` force push | Medio | Solo con aprobación y remoto verificado |

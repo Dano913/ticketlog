@@ -14,6 +14,7 @@ import { ScanView } from './components/ScanView';
 import { SettingsView } from './components/SettingsView';
 import { TicketsView } from './components/TicketsView';
 import { TicketProvider, useTickets } from './context/TicketContext';
+import { SESSION_KEYS, readSessionValue } from './utils/syncCrypto';
 import type { TicketTab } from './types/tickets';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -31,7 +32,7 @@ const NAV_ITEMS: {
   { id: 'tickets', label: 'Mis Tickets', shortLabel: 'Tickets', icon: ReceiptText },
   { id: 'fridge', label: 'Nevera & Lista', shortLabel: 'Lista/Frío', icon: Refrigerator },
   { id: 'prices', label: 'Precios & Cesta', shortLabel: 'Precios', icon: ShoppingBasket },
-  { id: 'settings', label: 'Ajustes & Gist', shortLabel: 'Ajustes', icon: Settings },
+  { id: 'settings', label: 'Ajustes', shortLabel: 'Ajustes', icon: Settings },
 ];
 
 const TicketLogShell: React.FC = () => {
@@ -57,8 +58,8 @@ const TicketLogShell: React.FC = () => {
 
   const hasCloudSync = Boolean(
     state.settings.autoCloudSync &&
-      state.settings.githubToken?.trim() &&
-      state.settings.gistId?.trim()
+      readSessionValue(SESSION_KEYS.syncToken).trim() &&
+      readSessionValue(SESSION_KEYS.syncPassphrase).trim()
   );
 
   return (
@@ -122,9 +123,9 @@ const TicketLogShell: React.FC = () => {
               />
               <span>
                 {cloudSyncStatus === 'syncing'
-                  ? 'Sincronizando Gist...'
+                  ? 'Sincronizando...'
                   : cloudSyncStatus === 'synced'
-                  ? 'Gist al día'
+                  ? 'Personal OS al día'
                   : 'Sync activo'}
               </span>
             </div>
