@@ -16,8 +16,10 @@ import type {
 } from '../types/tickets';
 import { addDaysISO, computeSummaryByMonth, toISODate, uid } from '../utils/format';
 import { mergeTicketStates, pullTicketsGist, pushTicketsGist } from '../utils/sync';
+import { SESSION_KEYS, readSessionValue, writeSessionValue } from '../utils/syncCrypto';
 
 const STORAGE_KEY = 'ticketlog_app_v1';
+const VISION_KEY_SESSION = 'pos_cesto_vision_key';
 
 export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -46,13 +48,27 @@ interface TicketContextValue {
 
 const TicketContext = createContext<TicketContextValue | null>(null);
 
+function applySessionSecrets(state: TicketAppState): TicketAppState {
+  const sessionToken = readSessionValue(SESSION_KEYS.githubToken);
+  const sessionVisionKey = readSessionValue(VISION_KEY_SESSION);
+  const legacyToken = state.settings.githubToken?.trim();
+  const legacyVisionKey = state.settings.visionApiKey?.trim();
+  const githubToken = sessionToken || legacyToken || undefined;
+  const visionApiKey = sessionVisionKey || legacyVisionKey || undefined;
+  if (githubToken && !sessionToken) writeSessionValue(SESSION_KEYS.githubToken, githubToken);
+  if (visionApiKey && !sessionVisionKey) writeSessionValue(VISION_KEY_SESSION, visionApiKey);
+  return { ...state, settings: { ...state.settings, githubToken, visionApiKey } };
+}
+
 function loadInitialState(): TicketAppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialDemoTicketState();
+    if (!raw) return applySessionSecrets(createInitialDemoTicketState());
     const parsed = JSON.parse(raw) as TicketAppState;
-    if (!parsed || !Array.isArray(parsed.receipts)) return createInitialDemoTicketState();
-    return {
+    if (!parsed || !Array.isArray(parsed.receipts)) {
+      return applySessionSecrets(createInitialDemoTicketState());
+    }
+    return applySessionSecrets({
       ...parsed,
       module: 'tickets',
       summaryByMonth: computeSummaryByMonth(parsed.receipts),
@@ -60,9 +76,9 @@ function loadInitialState(): TicketAppState {
         autoCloudSync: true,
         ...((parsed.settings as Partial<TicketSettings> | undefined) ?? {}),
       },
-    };
+    });
   } catch {
-    return createInitialDemoTicketState();
+    return applySessionSecrets(createInitialDemoTicketState());
   }
 }
 
@@ -76,8 +92,14 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const skipNextAutoPushRef = useRef(false);
 
   useEffect(() => {
+    writeSessionValue(SESSION_KEYS.githubToken, state.settings.githubToken?.trim() ?? '');
+    writeSessionValue(VISION_KEY_SESSION, state.settings.visionApiKey?.trim() ?? '');
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const persisted = {
+        ...state,
+        settings: { ...state.settings, githubToken: undefined, visionApiKey: undefined },
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
       // ignore quota
     }
@@ -89,14 +111,21 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const token = current.settings.githubToken?.trim() ?? '';
       const gistId = current.settings.gistId?.trim() ?? '';
 
+      const passphrase = readSessionValue(SESSION_KEYS.syncPassphrase).trim();
       if (!token) {
         return { ok: false, msg: 'Introduce tu GitHub Token (permiso "gist") para sincronizar.' };
+      }
+      if (!passphrase) {
+        return {
+          ok: false,
+          msg: 'Configura la frase de cifrado de sincronización en Ajustes (solo se guarda en esta pestaña).',
+        };
       }
 
       setCloudSyncStatus('syncing');
 
       if (!gistId) {
-        const created = await pushTicketsGist(token, '', current);
+        const created = await pushTicketsGist(token, '', current, passphrase);
         if (created.ok && created.gistId) {
           skipNextAutoPushRef.current = true;
           setState((prev) => ({
@@ -115,7 +144,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       if (mode === 'push') {
-        const res = await pushTicketsGist(token, gistId, current);
+        const res = await pushTicketsGist(token, gistId, current, passphrase);
         if (res.ok) {
           setCloudSyncStatus('synced');
           const msg = 'tickets_compra.json actualizado en tu GitHub Gist.';
@@ -129,7 +158,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       if (mode === 'pull') {
-        const res = await pullTicketsGist(token, gistId);
+        const res = await pullTicketsGist(token, gistId, passphrase);
         if (res.ok && res.state) {
           skipNextAutoPushRef.current = true;
           setState((prev) => ({
@@ -149,7 +178,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           return { ok: true, msg };
         }
         if (res.ok && res.notInitialized) {
-          const pushInit = await pushTicketsGist(token, gistId, current);
+          const pushInit = await pushTicketsGist(token, gistId, current, passphrase);
           if (pushInit.ok) {
             setCloudSyncStatus('synced');
             const msg = 'Archivo tickets_compra.json creado dentro de tu Gist compartido.';
@@ -164,7 +193,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       // Auto mode: pull + merge + push
-      const pullRes = await pullTicketsGist(token, gistId);
+      const pullRes = await pullTicketsGist(token, gistId, passphrase);
       if (!pullRes.ok) {
         setCloudSyncStatus('error');
         const msg = pullRes.error ?? 'Error conectando con GitHub Gist.';
@@ -176,7 +205,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       skipNextAutoPushRef.current = true;
       setState(merged);
 
-      const pushRes = await pushTicketsGist(token, gistId, merged);
+      const pushRes = await pushTicketsGist(token, gistId, merged, passphrase);
       if (pushRes.ok) {
         setCloudSyncStatus('synced');
         const msg = 'Sincronizado con tickets_compra.json en tu GitHub Gist.';
@@ -192,13 +221,14 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const token = stateRef.current.settings.githubToken?.trim() ?? '';
     const gistId = stateRef.current.settings.gistId?.trim() ?? '';
-    if (stateRef.current.settings.autoCloudSync && token && gistId) {
+    const hasPassphrase = () => Boolean(readSessionValue(SESSION_KEYS.syncPassphrase).trim());
+    if (stateRef.current.settings.autoCloudSync && token && gistId && hasPassphrase()) {
       void syncCloud('auto');
     }
     const onFocus = () => {
       const t = stateRef.current.settings.githubToken?.trim() ?? '';
       const g = stateRef.current.settings.gistId?.trim() ?? '';
-      if (stateRef.current.settings.autoCloudSync && t && g) {
+      if (stateRef.current.settings.autoCloudSync && t && g && hasPassphrase()) {
         void syncCloud('auto');
       }
     };
@@ -209,13 +239,14 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const token = state.settings.githubToken?.trim() ?? '';
     const gistId = state.settings.gistId?.trim() ?? '';
-    if (!state.settings.autoCloudSync || !token || !gistId) return;
+    const passphrase = readSessionValue(SESSION_KEYS.syncPassphrase).trim();
+    if (!state.settings.autoCloudSync || !token || !gistId || !passphrase) return;
     if (skipNextAutoPushRef.current) {
       skipNextAutoPushRef.current = false;
       return;
     }
     const timer = window.setTimeout(() => {
-      void pushTicketsGist(token, gistId, stateRef.current).then((res) => {
+      void pushTicketsGist(token, gistId, stateRef.current, passphrase).then((res) => {
         if (res.ok) setCloudSyncStatus('synced');
       });
     }, 1400);

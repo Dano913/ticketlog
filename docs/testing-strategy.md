@@ -18,10 +18,14 @@
 ## 3. Test levels
 
 - **Build**: `npm run build` (`tsc -b && vite build`) — OK el 2026-12-22
-  (631 ms); PWA precachea 12 entradas; avisos de chunks >500 kB
-  (`pdf.worker` 1.232,30 kB, `index` 615,17 kB / 157,27 kB gzip).
+  (457 ms); PWA precachea 12 entradas; avisos de chunks >500 kB
+  (`pdf.worker` 1.232,30 kB, `index` 621,32 kB / 159,33 kB gzip).
 - **Lint**: no configurado todavía.
-- **Unit tests**: no existen; candidatos `utils/format.ts`, `utils/sync.ts`
+- **Unit tests (sync)**: `npm test` (`src/utils/syncCrypto.test.ts`, runner nativo de Node 24, 11 tests):
+  pairing v2 sin token, prefijos cruzados, legacy v1, rechazo de códigos inválidos, AES-GCM
+  ida/vuelta, sal/IV únicos, frase incorrecta/manipulación, sobre/legacy y `schemaVersion`.
+  Resultado 2026-12-22: **11 passed (~1.0 s)**.
+- **Unit tests (lógica de app)**: pendientes; candidatos `utils/format.ts`, `utils/sync.ts`
   (merge/backup/pairing) y parsers de `utils/scanner.ts` con fixtures (texto,
   PDF, QR) sin cámara.
 - **Manual**: validación UI/escaneo pendiente.
@@ -33,7 +37,8 @@ Configurados en `.pos-quality.json` y ejecutables con
 
 | Gate | Command | Evidence 2026-12-22 |
 |---|---|---|
-| build | `npm run build` | exit 0, 631 ms |
+| test | `npm test` | 11 passed, ~1.0 s |
+| build | `npm run build` | exit 0, 457 ms |
 
 Comprobaciones del framework: proyecto registrado, Git, secretos, `.env` no
 trackeado, `git diff --check`, documentación mínima.
@@ -42,6 +47,7 @@ trackeado, `git diff --check`, documentación mínima.
 
 ```bash
 cd ~/Documentos/GitHub/ticketlog
+npm test
 npm run build
 cd ~/personal-os-engineering
 ./pos project verify ticketlog
@@ -63,6 +69,6 @@ cd ~/personal-os-engineering
   parser/precios/sync incorrectos; alta si expone token/Gist.
 - **Pending coverage**:
   - Añadir oxlint y gate `lint`.
-  - Tests unitarios de `format.ts`, `sync.ts` y `scanner.ts` con fixtures.
+  - Tests unitarios de `format.ts`, merge en `sync.ts` y `scanner.ts` con fixtures (pairing/cifrado ya cubiertos en `syncCrypto.test.ts`).
   - Test de contrato `tickets_compra.json`/`summaryByMonth` compartido con Velt.
   - Validación manual UI/PWA y CI futuro.

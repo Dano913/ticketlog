@@ -53,7 +53,7 @@
 |---|---|---|---|
 | NFR-001 | Maintainability | Build TypeScript/Vite sin errores | `npm run build` |
 | NFR-002 | Reliability | Persistencia local + backup export | Manual; tests pendientes |
-| NFR-003 | Security | Sin secretos en Git; revisar token/claves IA en cliente | `pos project verify ticketlog`; revisión pendiente |
+| NFR-003 | Security | Sin secretos en Git; pairing v2 sin token; Gist cifrado AES-GCM; token/clave IA/frase solo en sesión | `pos project verify ticketlog`; tests `syncCrypto` |
 | NFR-004 | Privacy | Documentar envío de tickets a IA de terceros | Revisión pendiente |
 
 ## 6. Data requirements

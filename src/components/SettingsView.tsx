@@ -25,6 +25,7 @@ import {
   encodePairingCode,
   TICKETS_GIST_FILENAME,
 } from '../utils/sync';
+import { SESSION_KEYS, readSessionValue, writeSessionValue } from '../utils/syncCrypto';
 
 interface SettingsViewProps {
   canInstallPWA: boolean;
@@ -48,6 +49,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const [pairCodeInput, setPairCodeInput] = useState('');
+  const [passphraseInput, setPassphraseInput] = useState(
+    readSessionValue(SESSION_KEYS.syncPassphrase)
+  );
   const [pasteCode, setPasteCode] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -57,17 +61,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
   };
 
   const handleCopyPairCode = async () => {
-    const t = state.settings.githubToken?.trim() ?? '';
     const g = state.settings.gistId?.trim() ?? '';
-    if (!t || !g) {
-      setFeedback({ type: 'err', msg: 'Conecta primero tu Token y Gist ID.' });
+    if (!g) {
+      setFeedback({ type: 'err', msg: 'Conecta primero tu Gist ID para generar el código.' });
       return;
     }
     try {
-      await navigator.clipboard.writeText(encodePairingCode(t, g));
+      await navigator.clipboard.writeText(encodePairingCode(g));
       setFeedback({
         type: 'ok',
-        msg: 'Código TICKETLOGPAIR copiado. Pégalo en tu móvil o en CashLog para compartir el mismo Gist.',
+        msg: 'Código TICKETLOGPAIR v2 copiado (solo Gist ID, sin token). Introduce tu token y la frase de cifrado en el otro dispositivo.',
       });
     } catch {
       setFeedback({ type: 'err', msg: 'No se pudo copiar.' });
@@ -78,12 +81,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
     e.preventDefault();
     if (!pairCodeInput.trim()) return;
     try {
-      const { token, gistId } = decodePairingCode(pairCodeInput);
-      updateSettings({ githubToken: token, gistId, autoCloudSync: true });
+      const decoded = decodePairingCode(pairCodeInput);
+      updateSettings({
+        ...(decoded.legacyToken ? { githubToken: decoded.legacyToken } : {}),
+        gistId: decoded.gistId,
+        autoCloudSync: true,
+      });
       setPairCodeInput('');
       setFeedback({
         type: 'ok',
-        msg: 'Vinculado al GitHub Gist compartido. Pulsa "Sincronizar ahora".',
+        msg: decoded.isLegacy
+          ? 'Código antiguo: incluía tu token y se ha importado. Rota ese token y genera un código nuevo (solo Gist ID). Introduce la frase de cifrado y pulsa "Sincronizar ahora".'
+          : 'Gist vinculado (solo Gist ID). Introduce tu token de GitHub y la frase de cifrado en este dispositivo y pulsa "Sincronizar ahora".',
       });
     } catch (err) {
       setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Código inválido.' });
@@ -139,9 +148,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
     }
   };
 
-  const hasGistReady = Boolean(
-    state.settings.githubToken?.trim() && state.settings.gistId?.trim()
-  );
+  const hasGistReady = Boolean(state.settings.gistId?.trim());
 
   return (
     <div className="space-y-6 pb-24 md:pb-10 max-w-3xl">
@@ -175,7 +182,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
           <h3 className="font-bold text-base text-white">Clave IA Visión para Tickets</h3>
         </div>
         <p className="text-xs text-zinc-400">
-          Pega aquí tu clave de <strong>Groq (<code>gsk_...</code>)</strong>, <strong>Google Gemini (<code>AIza...</code> / <code>AQ....</code>)</strong>, <strong>OpenRouter (<code>sk-or-...</code>)</strong> u <strong>OpenAI (<code>sk-...</code>)</strong>. Se guarda solo en este dispositivo.
+          Pega aquí tu clave de <strong>Groq (<code>gsk_...</code>)</strong>, <strong>Google Gemini (<code>AIza...</code> / <code>AQ....</code>)</strong>, <strong>OpenRouter (<code>sk-or-...</code>)</strong> u <strong>OpenAI (<code>sk-...</code>)</strong>. Se guarda solo en esta pestaña (sessionStorage), nunca en localStorage ni en el Gist. El modo local (PDF + QR + OCR) es el predeterminado; la IA solo se usa si la activas al escanear.
         </p>
         <div>
           <label className="block text-[11px] font-semibold text-zinc-400 mb-1 flex items-center gap-1">
@@ -211,13 +218,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canInstallPWA, onIns
         </div>
 
         <p className="text-xs text-zinc-400">
-          Usa el <strong>mismo Gist ID y Token</strong> en Cesto, Leson y Velt para que todos los módulos se combinen automáticamente sin backend.
+          Usa el <strong>mismo Gist ID y frase de cifrado</strong> en Cesto, Leson y Velt para que todos los módulos se combinen automáticamente sin backend. Los datos del Gist se guardan cifrados (AES-GCM); el token de GitHub se introduce en cada dispositivo y no viaja en el código de vinculación.
         </p>
+
+        <div>
+          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            Frase de cifrado compartida (misma en Cesto, Leson y Velt; solo en esta pestaña)
+          </label>
+          <input
+            type="password"
+            value={passphraseInput}
+            onChange={(e) => {
+              setPassphraseInput(e.target.value);
+              writeSessionValue(SESSION_KEYS.syncPassphrase, e.target.value.trim());
+            }}
+            placeholder="Frase de cifrado del sync (no se guarda en disco)"
+            className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400"
+          />
+          <p className="mt-1 text-[11px] text-zinc-500">
+            Obligatoria para leer/escribir el Gist. Si la pierdes, no podrás descifrar los datos remotos; guarda una copia en Vaultwarden.
+          </p>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-              GitHub Token (permiso gist)
+              GitHub Token (permiso gist; solo en esta pestaña)
             </label>
             <input
               type="password"

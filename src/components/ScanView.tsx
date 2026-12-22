@@ -51,6 +51,7 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate }) => {
   const { state, saveReceipt, clearDemoData } = useTickets();
 
   const [scanning, setScanning] = useState(false);
+  const [useAI, setUseAI] = useState(false);
   const [scanProgress, setScanProgress] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -86,7 +87,7 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate }) => {
     try {
       const { draft, previewUrl: url, rawExtractedText, warning } = await analyzeReceiptInput({
         file,
-        visionApiKey: state.settings.visionApiKey,
+        visionApiKey: useAI ? state.settings.visionApiKey : undefined,
         onProgress: (m) => setScanProgress(m),
       });
       setPreviewUrl(url);
@@ -329,11 +330,25 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate }) => {
                 Haz foto al ticket o arrastra aquí un PDF / Imagen
               </h3>
               <p className="text-xs text-zinc-400 mt-1">
-                {state.settings.visionApiKey?.trim()
-                  ? 'Motor IA Visión activo (recorte automático de alta nitidez para tickets largos).'
-                  : 'Modo local (PDF + QR Veri*Factu + OCR). Para máxima precisión añade una clave IA en Ajustes.'}
+                {state.settings.visionApiKey?.trim() && useAI
+                  ? 'IA Visión activada: el ticket se enviará al proveedor externo configurado.'
+                  : 'Modo local por defecto (PDF + QR Veri*Factu + OCR). La IA de visión solo se usa si la activas abajo.'}
               </p>
             </div>
+
+            {state.settings.visionApiKey?.trim() && (
+              <label className="flex items-start justify-center gap-2 text-xs text-zinc-300 cursor-pointer max-w-xl mx-auto text-left">
+                <input
+                  type="checkbox"
+                  checked={useAI}
+                  onChange={(e) => setUseAI(e.target.checked)}
+                  className="mt-0.5 accent-amber-400"
+                />
+                <span>
+                  Usar IA de visión para este ticket (opcional). Al activarlo, la imagen/PDF se envía al proveedor externo configurado.
+                </span>
+              </label>
+            )}
 
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
