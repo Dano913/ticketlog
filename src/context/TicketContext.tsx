@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { createEmptyTicketState, createInitialDemoTicketState } from '../data/defaults';
+import { createEmptyTicketState } from '../data/defaults';
 import type {
   PantryStatus,
   ReceiptLineItem,
@@ -17,14 +17,18 @@ import type {
 import { addDaysISO, computeSummaryByMonth, toISODate, uid } from '../utils/format';
 import {
   clearAllReceiptImages,
+  clearPersistedState,
   compressImageToDataUrl,
   deleteReceiptImage as removeStoredReceiptImage,
   getAllReceiptImages,
   getReceiptImage as readStoredReceiptImage,
   listReceiptImageIds,
+  loadPersistedState,
   putManyReceiptImages,
   putReceiptImage,
+  requestPersistentStorage,
   sanitizeReceiptImagesMap,
+  savePersistedState,
 } from '../utils/receiptImages';
 import { mergeTicketStates, pullTicketsSync, pushTicketsSync } from '../utils/sync';
 import { SESSION_KEYS, readSessionValue, writeSessionValue } from '../utils/syncCrypto';
@@ -93,25 +97,46 @@ function applySessionSecrets(state: TicketAppState): TicketAppState {
   };
 }
 
+function sanitizePersistedState(state: TicketAppState): TicketAppState {
+  const realReceipts = (state.receipts ?? []).filter((r) => !r.isDemo);
+  const clean = { ...state } as TicketAppState & { receiptImages?: unknown };
+  delete clean.receiptImages;
+  return {
+    ...clean,
+    module: 'tickets',
+    hasDemoData: false,
+    receipts: realReceipts,
+    summaryByMonth: computeSummaryByMonth(realReceipts),
+    settings: {
+      autoCloudSync: true,
+      ...((clean.settings as Partial<TicketSettings> | undefined) ?? {}),
+      githubToken: undefined,
+      gistId: undefined,
+      visionApiKey: undefined,
+    },
+  };
+}
+
+function writeLocalStorageSafe(state: TicketAppState): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizePersistedState(state)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function loadInitialState(): TicketAppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return applySessionSecrets(createInitialDemoTicketState());
+    if (!raw) return applySessionSecrets(createEmptyTicketState());
     const parsed = JSON.parse(raw) as TicketAppState;
     if (!parsed || !Array.isArray(parsed.receipts)) {
-      return applySessionSecrets(createInitialDemoTicketState());
+      return applySessionSecrets(createEmptyTicketState());
     }
-    return applySessionSecrets({
-      ...parsed,
-      module: 'tickets',
-      summaryByMonth: computeSummaryByMonth(parsed.receipts),
-      settings: {
-        autoCloudSync: true,
-        ...((parsed.settings as Partial<TicketSettings> | undefined) ?? {}),
-      },
-    });
+    return applySessionSecrets(sanitizePersistedState(parsed));
   } catch {
-    return applySessionSecrets(createInitialDemoTicketState());
+    return applySessionSecrets(createEmptyTicketState());
   }
 }
 
@@ -126,6 +151,19 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     void listReceiptImageIds().then((ids) => {
       if (active) setReceiptImageIds(new Set(ids));
     });
+    // Si localStorage estaba vacío o fue purgado por el navegador, restaurar desde IndexedDB
+    if (stateRef.current.receipts.length === 0) {
+      void loadPersistedState<TicketAppState>().then((backup) => {
+        if (!active || !backup || !Array.isArray(backup.receipts) || backup.receipts.length === 0) {
+          return;
+        }
+        if (stateRef.current.receipts.length > 0) return;
+        const restored = applySessionSecrets(sanitizePersistedState(backup));
+        skipNextAutoPushRef.current = true;
+        setState(restored);
+        writeLocalStorageSafe(restored);
+      });
+    }
     return () => {
       active = false;
     };
@@ -138,19 +176,11 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     writeSessionValue(VISION_KEY_SESSION, state.settings.visionApiKey?.trim() ?? '');
-    try {
-      const persisted = {
-        ...state,
-        settings: {
-          ...state.settings,
-          githubToken: undefined,
-          gistId: undefined,
-          visionApiKey: undefined,
-        },
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
-    } catch {
-      // ignore quota
+    const persisted = sanitizePersistedState(state);
+    writeLocalStorageSafe(persisted);
+    void savePersistedState(persisted);
+    if (persisted.receipts.length > 0) {
+      void requestPersistentStorage();
     }
   }, [state]);
 
@@ -499,15 +529,18 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const resetAllData = useCallback(() => {
+    const empty = createEmptyTicketState();
     setState((prev) => ({
-      ...createEmptyTicketState(),
+      ...empty,
       settings: {
-        ...createEmptyTicketState().settings,
+        ...empty.settings,
         githubToken: undefined,
         gistId: undefined,
         visionApiKey: prev.settings.visionApiKey,
       },
     }));
+    writeLocalStorageSafe(empty);
+    void clearPersistedState();
     void clearAllReceiptImages().then(() => setReceiptImageIds(new Set()));
   }, []);
 
@@ -549,17 +582,17 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const applyImportedState = useCallback((incoming: TicketAppState) => {
-    const cleanIncoming = { ...incoming } as TicketAppState & { receiptImages?: unknown };
-    delete cleanIncoming.receiptImages;
-    setState((prev) => ({
-      ...cleanIncoming,
-      module: 'tickets',
+    const clean = sanitizePersistedState({
+      ...incoming,
       updatedAt: Date.now(),
-      summaryByMonth: computeSummaryByMonth(cleanIncoming.receipts),
+    });
+    writeLocalStorageSafe(clean);
+    void savePersistedState(clean);
+    void requestPersistentStorage();
+    setState((prev) => ({
+      ...clean,
       settings: {
-        ...cleanIncoming.settings,
-        githubToken: undefined,
-        gistId: undefined,
+        ...clean.settings,
         visionApiKey: prev.settings.visionApiKey,
       },
     }));
@@ -590,7 +623,20 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (!parsed || !Array.isArray(parsed.receipts)) {
           return { ok: false, error: 'El JSON no tiene formato válido de TicketLog.' };
         }
-        applyImportedState(parsed);
+        const clean = sanitizePersistedState({
+          ...parsed,
+          updatedAt: Date.now(),
+        });
+        writeLocalStorageSafe(clean);
+        await savePersistedState(clean);
+        void requestPersistentStorage();
+        setState((prev) => ({
+          ...clean,
+          settings: {
+            ...clean.settings,
+            visionApiKey: prev.settings.visionApiKey,
+          },
+        }));
         const imagesMap = sanitizeReceiptImagesMap(parsed.receiptImages);
         let importedImages = 0;
         if (Object.keys(imagesMap).length > 0) {
