@@ -86,7 +86,7 @@ const CestoShell: React.FC = () => {
         <div className="flex items-center justify-between gap-2 px-1.5 mb-7">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="./cesto-ticket-192.png"
+              src="./cesto-cart-192.png?v=2"
               alt="Cesto"
               className="w-8 h-8 rounded-[var(--radius-sm)] shrink-0"
             />
@@ -172,7 +172,7 @@ const CestoShell: React.FC = () => {
         <header className="md:hidden sticky top-0 z-30 bg-[var(--bg)]/95 backdrop-blur-md border-b border-[var(--border)] px-4 h-13 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img
-              src="./cesto-ticket-192.png"
+              src="./cesto-cart-192.png?v=2"
               alt="Cesto"
               className="w-7 h-7 rounded-[var(--radius-sm)]"
             />

@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['cesto-ticket-192.png', 'cesto-ticket-512.png', 'cesto-ticket-maskable-512.png', 'cesto-ticket-apple.png'],
+      includeAssets: ['cesto-cart-192.png', 'cesto-cart-512.png', 'cesto-cart-maskable-512.png', 'cesto-cart-apple.png'],
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
@@ -28,19 +28,19 @@ export default defineConfig({
         lang: 'es',
         icons: [
           {
-            src: 'cesto-ticket-192.png',
+            src: 'cesto-cart-192.png?v=2',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'cesto-ticket-512.png',
+            src: 'cesto-cart-512.png?v=2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'cesto-ticket-maskable-512.png',
+            src: 'cesto-cart-maskable-512.png?v=2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
