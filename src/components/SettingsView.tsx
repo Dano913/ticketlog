@@ -26,12 +26,7 @@ import {
   writeSessionValue,
 } from '../utils/syncCrypto';
 
-interface SettingsViewProps {
-  canInstallPWA: boolean;
-  onInstallPWA: () => void;
-}
-
-export const SettingsView: React.FC<SettingsViewProps> = () => {
+export const SettingsView: React.FC = () => {
   const {
     state,
     cloudSyncStatus,

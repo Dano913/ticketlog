@@ -1,7 +1,6 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   Cloud,
-  Download,
   Loader2,
   Moon,
   ReceiptText,
@@ -27,11 +26,6 @@ const SettingsView = lazy(() =>
   import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
 const NAV_ITEMS: {
   id: TicketTab;
   label: string;
@@ -55,23 +49,6 @@ const CestoShell: React.FC = () => {
   const { state, cloudSyncStatus } = useTickets();
   const { theme, toggleTheme } = useTheme();
   const [tab, setTab] = useState<TicketTab>('tickets');
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  const handleInstall = async () => {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    const res = await installPrompt.userChoice;
-    if (res.outcome === 'accepted') setInstallPrompt(null);
-  };
 
   const hasCloudSync = Boolean(
     state.settings.autoCloudSync &&
@@ -132,18 +109,8 @@ const CestoShell: React.FC = () => {
           })}
         </nav>
 
-        <div className="pt-3.5 border-t border-[var(--border)] space-y-2">
-          {installPrompt && (
-            <button
-              type="button"
-              onClick={handleInstall}
-              className="w-full flex items-center justify-center gap-2 h-9 px-3 rounded-[var(--radius)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Instalar App
-            </button>
-          )}
-          {hasCloudSync && (
+        {hasCloudSync && (
+          <div className="pt-3.5 border-t border-[var(--border)]">
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-[var(--text-dim)] pt-0.5">
               <Cloud
                 className={`w-3.5 h-3.5 ${
@@ -162,8 +129,8 @@ const CestoShell: React.FC = () => {
                   : 'Sync activo'}
               </span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       {/* Main Content */}
@@ -189,16 +156,6 @@ const CestoShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5">
-            {installPrompt && (
-              <button
-                type="button"
-                onClick={handleInstall}
-                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-[var(--radius-sm)] bg-[var(--accent)] text-[var(--on-accent)] text-xs font-semibold cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Instalar
-              </button>
-            )}
             <button
               type="button"
               onClick={toggleTheme}
@@ -224,7 +181,7 @@ const CestoShell: React.FC = () => {
           )}
           {tab === 'settings' && (
             <Suspense fallback={<ViewFallback />}>
-              <SettingsView canInstallPWA={Boolean(installPrompt)} onInstallPWA={handleInstall} />
+              <SettingsView />
             </Suspense>
           )}
         </main>
