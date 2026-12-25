@@ -5,9 +5,9 @@ import {
   Loader2,
   Moon,
   ReceiptText,
-  Refrigerator,
   Settings,
   ShoppingBasket,
+  ShoppingCart,
   Sun,
 } from 'lucide-react';
 import { TicketsView } from './components/TicketsView';
@@ -39,7 +39,7 @@ const NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'tickets', label: 'Tickets', shortLabel: 'Tickets', icon: ReceiptText },
-  { id: 'fridge', label: 'Nevera y Lista', shortLabel: 'Lista/Frío', icon: Refrigerator },
+  { id: 'fridge', label: 'Lista de compra', shortLabel: 'Lista', icon: ShoppingCart },
   { id: 'prices', label: 'Precios', shortLabel: 'Precios', icon: ShoppingBasket },
   { id: 'settings', label: 'Ajustes', shortLabel: 'Ajustes', icon: Settings },
 ];

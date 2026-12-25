@@ -455,7 +455,7 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt, 
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
                       <select
                         value={it.group}
                         onChange={(e) =>
@@ -469,36 +469,6 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt, 
                           </option>
                         ))}
                       </select>
-
-                      <label className="inline-flex items-center gap-1.5 text-[var(--text-muted)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={it.isFresh}
-                          onChange={(e) =>
-                            updateLine(it.id, {
-                              isFresh: e.target.checked,
-                              shelfLifeDays: e.target.checked ? it.shelfLifeDays || 5 : null,
-                            })
-                          }
-                          className="accent-[var(--accent)]"
-                        />
-                        <span>Fresco (nevera)</span>
-                        {it.isFresh && (
-                          <input
-                            type="number"
-                            min="1"
-                            max="365"
-                            value={it.shelfLifeDays ?? 5}
-                            onChange={(e) =>
-                              updateLine(it.id, {
-                                shelfLifeDays: Math.max(1, parseInt(e.target.value, 10) || 5),
-                              })
-                            }
-                            className="w-12 h-6 rounded bg-[var(--surface)] border border-[var(--border)] px-1 text-center tabular-nums text-[var(--text)]"
-                          />
-                        )}
-                        {it.isFresh && <span>días</span>}
-                      </label>
                     </div>
                   </div>
                 ))}
