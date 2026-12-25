@@ -1,15 +1,14 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Edit3,
   Loader2,
-  ScanLine,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useTickets } from '../context/TicketContext';
 import type { ReceiptRecord, TicketTab } from '../types/tickets';
@@ -37,8 +36,8 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
   const [merchantFilter, setMerchantFilter] = useState<string>('ALL');
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [showScanner, setShowScanner] = useState(false);
   const [editingReceipt, setEditingReceipt] = useState<ReceiptRecord | null>(null);
+  const scannerRef = useRef<HTMLDivElement>(null);
 
   const monthlySummary = useMemo(() => {
     const map = computeSummaryByMonth(state.receipts);
@@ -73,131 +72,84 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [scopedReceipts, merchantFilter, query]);
 
-  const openScanner = (rec?: ReceiptRecord) => {
-    setEditingReceipt(rec ?? null);
-    setShowScanner(true);
+  const startEdit = (rec: ReceiptRecord) => {
+    setEditingReceipt(rec);
+    window.setTimeout(() => {
+      scannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
-
-  const closeScanner = () => {
-    setShowScanner(false);
-    setEditingReceipt(null);
-  };
-
-  if (showScanner) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={closeScanner}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--text)] transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-            Volver a tickets
-          </button>
-          <span className="text-xs text-[var(--text-dim)]">
-            {editingReceipt ? `Editando · ${editingReceipt.merchant}` : 'Nuevo ticket'}
-          </span>
-        </div>
-
-        <Suspense
-          fallback={
-            <div className="py-16 flex items-center justify-center text-[var(--text-dim)] gap-2 text-xs">
-              <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-text)]" />
-              Cargando escáner...
-            </div>
-          }
-        >
-          <ScanView
-            editingReceipt={editingReceipt}
-            onNavigate={(target) => {
-              closeScanner();
-              if (target !== 'tickets') onNavigate(target);
-            }}
-          />
-        </Suspense>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-4">
-      {/* Barra superior compacta en 1 fila: Mes + Mes/Todo + Escanear */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          {scope === 'month' && (
-            <div className="flex items-center gap-0.5 sm:gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMonth(shiftMonth(selectedMonth, -1));
-                  setMerchantFilter('ALL');
-                }}
-                className="w-7 h-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
-                aria-label="Mes anterior"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="min-w-[82px] sm:min-w-[110px] text-center text-xs sm:text-sm font-semibold text-[var(--text)] capitalize truncate px-1">
-                {formatMonthLabel(selectedMonth)}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMonth(shiftMonth(selectedMonth, 1));
-                  setMerchantFilter('ALL');
-                }}
-                className="w-7 h-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
-                aria-label="Mes siguiente"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          <div className="inline-flex rounded-[var(--radius)] bg-[var(--surface)] border border-[var(--border)] p-1 shrink-0">
+      {/* Barra superior compacta: Mes + Mes/Todo */}
+      <div className="flex items-center justify-between gap-2">
+        {scope === 'month' ? (
+          <div className="flex items-center gap-0.5 sm:gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1 min-w-0">
             <button
               type="button"
               onClick={() => {
-                setScope('month');
+                setSelectedMonth(shiftMonth(selectedMonth, -1));
                 setMerchantFilter('ALL');
               }}
-              className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors cursor-pointer ${
-                scope === 'month'
-                  ? 'bg-[var(--active)] text-[var(--accent-text)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
+              className="w-7 h-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+              aria-label="Mes anterior"
             >
-              Mes
+              <ChevronLeft className="w-4 h-4" />
             </button>
+            <span className="min-w-[96px] sm:min-w-[116px] text-center text-xs sm:text-sm font-semibold text-[var(--text)] capitalize truncate px-1">
+              {formatMonthLabel(selectedMonth)}
+            </span>
             <button
               type="button"
               onClick={() => {
-                setScope('all');
+                setSelectedMonth(shiftMonth(selectedMonth, 1));
                 setMerchantFilter('ALL');
               }}
-              className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors cursor-pointer ${
-                scope === 'all'
-                  ? 'bg-[var(--active)] text-[var(--accent-text)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
+              className="w-7 h-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+              aria-label="Mes siguiente"
             >
-              Todo
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-        </div>
+        ) : (
+          <span className="text-xs font-semibold text-[var(--text-muted)]">
+            Todos los tickets ({state.receipts.length})
+          </span>
+        )}
 
-        <button
-          type="button"
-          onClick={() => openScanner()}
-          className="inline-flex items-center gap-1.5 h-9 rounded-[var(--radius)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-[var(--on-accent)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-        >
-          <ScanLine className="w-4 h-4" />
-          Escanear
-        </button>
+        <div className="inline-flex rounded-[var(--radius)] bg-[var(--surface)] border border-[var(--border)] p-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setScope('month');
+              setMerchantFilter('ALL');
+            }}
+            className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors cursor-pointer ${
+              scope === 'month'
+                ? 'bg-[var(--active)] text-[var(--accent-text)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            Mes
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setScope('all');
+              setMerchantFilter('ALL');
+            }}
+            className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors cursor-pointer ${
+              scope === 'all'
+                ? 'bg-[var(--active)] text-[var(--accent-text)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            Todo
+          </button>
+        </div>
       </div>
 
-      {/* T1=A: Resumen compacto en 2 bloques (Total mes + Desglose Comida/Hogar/Higiene) */}
+      {/* Resumen compacto en 2 bloques */}
       {scope === 'month' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] overflow-hidden tabular-nums">
           <div className="p-3.5 flex items-center justify-between gap-2">
@@ -236,7 +188,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* T4=A: Buscador + chips rápidos por supermercado (solo si hay 2+ tiendas) */}
+      {/* Buscador + chips rápidos por supermercado */}
       <div className="space-y-2">
         <div className="relative">
           <Search className="w-4 h-4 text-[var(--text-dim)] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -283,16 +235,8 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
       {/* Lista de tickets */}
       <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] divide-y divide-[var(--border)] overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="py-10 px-4 text-center space-y-2.5">
-            <p className="text-sm text-[var(--text-muted)]">No hay tickets en esta vista.</p>
-            <button
-              type="button"
-              onClick={() => openScanner()}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[var(--radius)] bg-[var(--active)] border border-[var(--active-border)] text-[var(--accent-text)] text-xs font-semibold cursor-pointer"
-            >
-              <ScanLine className="w-3.5 h-3.5" />
-              Escanear ticket
-            </button>
+          <div className="py-8 px-4 text-center text-sm text-[var(--text-muted)]">
+            No hay tickets en esta vista.
           </div>
         ) : (
           filtered.map((rec) => {
@@ -331,7 +275,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => openScanner(rec)}
+                      onClick={() => startEdit(rec)}
                       className="w-8 h-8 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
                       title="Editar ticket"
                       aria-label="Editar ticket"
@@ -350,7 +294,6 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
                   </div>
                 </div>
 
-                {/* T5=B: Ultra limpio, solo cantidad × producto y total */}
                 {isOpen && (
                   <div className="mt-3 pt-1 border-t border-[var(--border)] bg-[var(--bg)]/60 rounded-[var(--radius)] px-3 py-1 divide-y divide-[var(--border)] text-xs">
                     {rec.items.map((it) => (
@@ -372,6 +315,43 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
             );
           })
         )}
+      </div>
+
+      {/* Escáner / editor integrado directamente al final */}
+      <div ref={scannerRef} className="space-y-2">
+        {editingReceipt && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius)] bg-[var(--active)] border border-[var(--active-border)] text-xs text-[var(--accent-text)]">
+            <span className="font-semibold">
+              Editando ticket · {editingReceipt.merchant} ({formatShortDate(editingReceipt.date)})
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditingReceipt(null)}
+              className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              Cancelar
+            </button>
+          </div>
+        )}
+
+        <Suspense
+          fallback={
+            <div className="py-8 flex items-center justify-center text-[var(--text-dim)] gap-2 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-text)]" />
+              Cargando escáner...
+            </div>
+          }
+        >
+          <ScanView
+            key={editingReceipt?.id ?? 'new'}
+            editingReceipt={editingReceipt}
+            onDone={() => setEditingReceipt(null)}
+            onNavigate={(target) => {
+              if (target !== 'tickets') onNavigate(target);
+            }}
+          />
+        </Suspense>
       </div>
     </div>
   );

@@ -29,11 +29,12 @@ import { analyzeReceiptInput } from '../utils/scanner';
 import { CameraModal } from './CameraModal';
 
 interface ScanViewProps {
-  onNavigate: (tab: TicketTab) => void;
+  onNavigate?: (tab: TicketTab) => void;
   editingReceipt?: ReceiptRecord | null;
+  onDone?: () => void;
 }
 
-export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt }) => {
+export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt, onDone }) => {
   const { state, saveReceipt, updateReceipt } = useTickets();
 
   const [scanning, setScanning] = useState(false);
@@ -196,7 +197,18 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt }
     } else {
       saveReceipt(payload);
     }
-    onNavigate('tickets');
+    setHasDraft(false);
+    setMerchant('');
+    setTotal('');
+    setItems([]);
+    setPreviewUrl(null);
+    setOcrDebugText('');
+    setFeedback({
+      type: 'ok',
+      msg: editingReceipt ? 'Ticket actualizado.' : 'Ticket guardado correctamente.',
+    });
+    onDone?.();
+    onNavigate?.('tickets');
   };
 
   return (
@@ -509,7 +521,12 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt }
           <div className="pt-2 border-t border-[var(--border)] flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => onNavigate('tickets')}
+              onClick={() => {
+                setHasDraft(false);
+                setPreviewUrl(null);
+                setOcrDebugText('');
+                onDone?.();
+              }}
               className="px-3.5 h-9 rounded-[var(--radius-sm)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
             >
               Cancelar
