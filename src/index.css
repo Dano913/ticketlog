@@ -84,42 +84,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Puente temporal de modo claro para vistas aún en migración */
-[data-theme="light"] .bg-zinc-950,
-[data-theme="light"] .bg-zinc-950\/95,
-[data-theme="light"] .bg-zinc-950\/90,
-[data-theme="light"] .bg-zinc-950\/60 {
-  background-color: var(--bg) !important;
-}
-[data-theme="light"] .bg-zinc-900,
-[data-theme="light"] .bg-zinc-900\/90,
-[data-theme="light"] .bg-zinc-900\/80,
-[data-theme="light"] .bg-zinc-900\/70,
-[data-theme="light"] .bg-zinc-900\/60 {
-  background-color: var(--surface) !important;
-}
-[data-theme="light"] .bg-zinc-800,
-[data-theme="light"] .bg-zinc-800\/80 {
-  background-color: var(--surface-2) !important;
-}
-[data-theme="light"] .border-zinc-800,
-[data-theme="light"] .border-zinc-800\/80,
-[data-theme="light"] .border-zinc-700 {
-  border-color: var(--border) !important;
-}
-[data-theme="light"] .text-white,
-[data-theme="light"] .text-zinc-100,
-[data-theme="light"] .text-zinc-200 {
-  color: var(--text) !important;
-}
-[data-theme="light"] .text-zinc-300,
-[data-theme="light"] .text-zinc-400 {
-  color: var(--text-muted) !important;
-}
-[data-theme="light"] .text-zinc-500 {
-  color: var(--text-dim) !important;
-}
-
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
