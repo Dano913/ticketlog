@@ -9,14 +9,10 @@ import {
   Database,
   Download,
   KeyRound,
-  Moon,
   RefreshCw,
-  Sun,
-  Trash2,
   Upload,
 } from 'lucide-react';
 import { useTickets } from '../context/TicketContext';
-import { useTheme } from '../context/useTheme';
 import { toISODate } from '../utils/format';
 import { decodeBackupCode, encodeBackupCode, SYNC_APP_ID } from '../utils/sync';
 import {
@@ -33,14 +29,11 @@ export const SettingsView: React.FC = () => {
     cloudSyncMessage,
     syncCloud,
     updateSettings,
-    clearDemoData,
-    resetAllData,
     exportBackupJSONAsync,
     importBackupJSONAsync,
     applyImportedState,
     receiptImageIds,
   } = useTickets();
-  const { theme, setTheme } = useTheme();
 
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const [pairCodeInput, setPairCodeInput] = useState('');
@@ -327,41 +320,7 @@ export const SettingsView: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. Apariencia (Oscuro / Claro beige) */}
-      <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-[var(--text)]">Apariencia</p>
-          <p className="text-[11px] text-[var(--text-dim)]">Tema oscuro plano o claro beige</p>
-        </div>
-        <div className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-0.5">
-          <button
-            type="button"
-            onClick={() => setTheme('dark')}
-            className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
-              theme === 'dark'
-                ? 'bg-[var(--active)] text-[var(--accent-text)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-            }`}
-          >
-            <Moon className="w-3.5 h-3.5" />
-            Oscuro
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme('light')}
-            className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
-              theme === 'light'
-                ? 'bg-[var(--active)] text-[var(--accent-text)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-            }`}
-          >
-            <Sun className="w-3.5 h-3.5" />
-            Beige
-          </button>
-        </div>
-      </section>
-
-      {/* 3. Datos completos (.json) */}
+      {/* 2. Datos completos (.json) */}
       <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
@@ -392,33 +351,6 @@ export const SettingsView: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               Descargar copia (.json)
-            </button>
-            {state.hasDemoData && (
-              <button
-                type="button"
-                onClick={clearDemoData}
-                className="inline-flex items-center gap-1.5 h-9 rounded-[var(--radius-sm)] border border-[var(--active-border)] bg-[var(--active)] px-3 text-xs font-semibold text-[var(--accent-text)] cursor-pointer"
-              >
-                Limpiar demo
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('¿Seguro que quieres borrar todos los tickets locales?')) {
-                  resetAllData();
-                  setFeedback({ type: 'ok', msg: 'Datos locales reiniciados.' });
-                }
-              }}
-              className="inline-flex items-center gap-1.5 h-9 rounded-[var(--radius-sm)] border px-3 text-xs font-semibold cursor-pointer sm:ml-auto"
-              style={{
-                backgroundColor: 'var(--danger-bg)',
-                borderColor: 'var(--danger-border)',
-                color: 'var(--danger)',
-              }}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Empezar de cero
             </button>
           </div>
 
