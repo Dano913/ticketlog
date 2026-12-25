@@ -1,15 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  ReceiptText,
+  Loader2,
+  ScanLine,
   Search,
   Trash2,
 } from 'lucide-react';
 import { useTickets } from '../context/TicketContext';
-import { GROCERY_GROUP_META } from '../types/tickets';
+import { GROCERY_GROUP_META, type TicketTab } from '../types/tickets';
 import {
   computeSummaryByMonth,
   formatEUR,
@@ -19,12 +21,21 @@ import {
   toYearMonth,
 } from '../utils/format';
 
-export const TicketsView: React.FC = () => {
+const ScanView = lazy(() =>
+  import('./ScanView').then((m) => ({ default: m.ScanView }))
+);
+
+interface TicketsViewProps {
+  onNavigate: (tab: TicketTab) => void;
+}
+
+export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
   const { state, deleteReceipt } = useTickets();
   const [selectedMonth, setSelectedMonth] = useState(() => toYearMonth());
   const [scope, setScope] = useState<'month' | 'all'>('month');
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
 
   const monthlySummary = useMemo(() => {
     const map = computeSummaryByMonth(state.receipts);
@@ -43,140 +54,197 @@ export const TicketsView: React.FC = () => {
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [state.receipts, scope, selectedMonth, query]);
 
-  return (
-    <div className="space-y-5 pb-24 md:pb-10">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-amber-400" />
-            Historial de Tickets
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Resumen mensual listo para sincronizar con Finanzas y búsqueda por producto
-          </p>
+  if (showScanner) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowScanner(false)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--text)] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+            Volver a tickets
+          </button>
+          <span className="text-xs text-[var(--text-dim)]">Escáner de ticket</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <Suspense
+          fallback={
+            <div className="py-16 flex items-center justify-center text-[var(--text-dim)] gap-2 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-text)]" />
+              Cargando escáner...
+            </div>
+          }
+        >
+          <ScanView
+            onNavigate={(target) => {
+              setShowScanner(false);
+              if (target !== 'tickets') onNavigate(target);
+            }}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Barra superior compacta en 1 fila: Mes + Mes/Todo + Escanear */}
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
           {scope === 'month' && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5 sm:gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-1 min-w-0">
               <button
+                type="button"
                 onClick={() => setSelectedMonth(shiftMonth(selectedMonth, -1))}
-                className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 cursor-pointer"
+                className="w-7 h-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+                aria-label="Mes anterior"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-bold text-white">
+              <span className="min-w-[82px] sm:min-w-[110px] text-center text-xs sm:text-sm font-semibold text-[var(--text)] capitalize truncate px-1">
                 {formatMonthLabel(selectedMonth)}
               </span>
               <button
+                type="button"
                 onClick={() => setSelectedMonth(shiftMonth(selectedMonth, 1))}
-                className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 cursor-pointer"
+                className="w-7 h-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+                aria-label="Mes siguiente"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           )}
 
-          <div className="inline-flex rounded-xl bg-zinc-900 border border-zinc-800 p-1">
+          <div className="inline-flex rounded-[var(--radius)] bg-[var(--surface)] border border-[var(--border)] p-1 shrink-0">
             <button
+              type="button"
               onClick={() => setScope('month')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                scope === 'month' ? 'bg-zinc-800 text-white' : 'text-zinc-400'
+              className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors cursor-pointer ${
+                scope === 'month'
+                  ? 'bg-[var(--active)] text-[var(--accent-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
             >
               Mes
             </button>
             <button
+              type="button"
               onClick={() => setScope('all')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                scope === 'all' ? 'bg-zinc-800 text-white' : 'text-zinc-400'
+              className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors cursor-pointer ${
+                scope === 'all'
+                  ? 'bg-[var(--active)] text-[var(--accent-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
             >
               Todo
             </button>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowScanner(true)}
+          className="inline-flex items-center gap-1.5 h-9 rounded-[var(--radius)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-[var(--on-accent)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+        >
+          <ScanLine className="w-4 h-4" />
+          Escanear
+        </button>
       </div>
 
-      {/* Monthly KPI Summary Cards (the exact contract exported to CashLog!) */}
+      {/* KPIs mensuales limpios */}
       {scope === 'month' && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-          <div className="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4">
-            <span className="text-[11px] text-zinc-400">Total Tickets Mes</span>
-            <p className="text-xl font-extrabold text-white mt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] overflow-hidden tabular-nums">
+          <div className="p-3.5">
+            <span className="text-[11px] text-[var(--text-dim)]">Total mes</span>
+            <p className="text-xl font-bold text-[var(--accent-text)] mt-0.5">
               {formatEUR(monthlySummary?.total ?? 0)}
             </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
               {monthlySummary?.receiptCount ?? 0} compra(s)
             </p>
           </div>
-          <div className="rounded-2xl bg-zinc-900/90 border border-emerald-500/20 p-4">
-            <span className="text-[11px] text-emerald-300">Comida Real + Bebidas</span>
-            <p className="text-xl font-extrabold text-emerald-400 mt-0.5">
+          <div className="p-3.5">
+            <span className="text-[11px] text-[var(--text-dim)]">Comida y bebida</span>
+            <p className="text-xl font-bold text-[var(--text)] mt-0.5">
               {formatEUR(monthlySummary?.foodTotal ?? 0)}
             </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
-              Base: {formatEUR(monthlySummary?.baseFoodTotal ?? 0)}
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+              Base {formatEUR(monthlySummary?.baseFoodTotal ?? 0)}
             </p>
           </div>
-          <div className="rounded-2xl bg-zinc-900/90 border border-purple-500/20 p-4">
-            <span className="text-[11px] text-purple-300">Hogar / Limpieza</span>
-            <p className="text-xl font-extrabold text-purple-300 mt-0.5">
+          <div className="p-3.5">
+            <span className="text-[11px] text-[var(--text-dim)]">Hogar y limpieza</span>
+            <p className="text-xl font-bold text-[var(--text)] mt-0.5">
               {formatEUR(monthlySummary?.householdTotal ?? 0)}
             </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Separado de comida</p>
+            <p className="text-[11px] text-[var(--text-dim)] mt-0.5">Separado de comida</p>
           </div>
-          <div className="rounded-2xl bg-zinc-900/90 border border-teal-500/20 p-4">
-            <span className="text-[11px] text-teal-300">Higiene / Farmacia</span>
-            <p className="text-xl font-extrabold text-teal-300 mt-0.5">
+          <div className="p-3.5">
+            <span className="text-[11px] text-[var(--text-dim)]">Higiene y salud</span>
+            <p className="text-xl font-bold text-[var(--text)] mt-0.5">
               {formatEUR(monthlySummary?.hygieneTotal ?? 0)}
             </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Separado de comida</p>
+            <p className="text-[11px] text-[var(--text-dim)] mt-0.5">Separado de comida</p>
           </div>
         </div>
       )}
 
-      {/* Search */}
+      {/* Buscador */}
       <div className="relative">
-        <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-[var(--text-dim)] absolute left-3.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por supermercado o producto (ej. Mercadona, pollo, huevos, detergente...)"
-          className="w-full rounded-xl bg-zinc-900 border border-zinc-800 pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+          placeholder="Buscar por supermercado o producto (Mercadona, pollo, huevos...)"
+          className="w-full h-10 rounded-[var(--radius)] bg-[var(--surface)] border border-[var(--border)] pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--accent)]"
         />
       </div>
 
-      {/* Receipts List */}
-      <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 divide-y divide-zinc-800/70">
+      {/* Lista de tickets */}
+      <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] divide-y divide-[var(--border)] overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="py-12 text-center text-sm text-zinc-500">
-            No hay tickets en esta vista.
+          <div className="py-10 px-4 text-center space-y-2.5">
+            <p className="text-sm text-[var(--text-muted)]">No hay tickets en esta vista.</p>
+            <button
+              type="button"
+              onClick={() => setShowScanner(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[var(--radius)] bg-[var(--active)] border border-[var(--active-border)] text-[var(--accent-text)] text-xs font-semibold cursor-pointer"
+            >
+              <ScanLine className="w-3.5 h-3.5" />
+              Escanear primer ticket
+            </button>
           </div>
         ) : (
           filtered.map((rec) => {
             const isOpen = expandedId === rec.id;
             return (
-              <div key={rec.id} className="p-4">
+              <div key={rec.id} className="p-3.5 sm:p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <div
+                  <button
+                    type="button"
                     onClick={() => setExpandedId(isOpen ? null : rec.id)}
-                    className="min-w-0 flex-1 cursor-pointer"
+                    className="min-w-0 flex-1 text-left cursor-pointer"
                   >
-                    <p className="font-bold text-sm sm:text-base text-white">{rec.merchant}</p>
-                    <p className="text-xs text-zinc-400 mt-0.5">
+                    <p className="font-semibold text-sm sm:text-base text-[var(--text)] truncate">
+                      {rec.merchant}
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
                       {formatShortDate(rec.date)} · {rec.items.length} producto(s)
                     </p>
-                  </div>
+                  </button>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-base font-extrabold text-emerald-400 tabular-nums">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-sm sm:text-base font-bold text-[var(--accent-text)] tabular-nums mr-1">
                       {formatEUR(rec.total)}
                     </span>
                     <button
+                      type="button"
                       onClick={() => setExpandedId(isOpen ? null : rec.id)}
-                      className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300 cursor-pointer"
+                      className="w-8 h-8 rounded-[var(--radius-sm)] inline-flex items-center justify-center bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                      aria-label={isOpen ? 'Plegar ticket' : 'Ver productos'}
                     >
                       {isOpen ? (
                         <ChevronUp className="w-4 h-4" />
@@ -185,9 +253,11 @@ export const TicketsView: React.FC = () => {
                       )}
                     </button>
                     <button
+                      type="button"
                       onClick={() => deleteReceipt(rec.id)}
-                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 cursor-pointer"
+                      className="w-8 h-8 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--danger)] hover:bg-[var(--danger-bg)] cursor-pointer"
                       title="Eliminar ticket"
+                      aria-label="Eliminar ticket"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -195,21 +265,21 @@ export const TicketsView: React.FC = () => {
                 </div>
 
                 {isOpen && (
-                  <div className="mt-3 pt-3 border-t border-zinc-800/80 bg-zinc-950/60 rounded-xl p-3 divide-y divide-zinc-800/50 text-xs">
+                  <div className="mt-3 pt-2 border-t border-[var(--border)] bg-[var(--bg)]/60 rounded-[var(--radius)] px-3 py-1 divide-y divide-[var(--border)] text-xs">
                     {rec.items.map((it) => {
                       const gm = GROCERY_GROUP_META[it.group];
                       return (
-                        <div key={it.id} className="py-1.5 flex items-center justify-between gap-2">
+                        <div key={it.id} className="py-2 flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-zinc-500 tabular-nums">{it.quantity}×</span>
-                            <span className="text-zinc-200 truncate">{it.name}</span>
-                            <span
-                              className={`hidden sm:inline-block px-1.5 py-0.5 rounded border text-[10px] ${gm.badgeClass}`}
-                            >
+                            <span className="text-[var(--text-dim)] tabular-nums shrink-0">
+                              {it.quantity}×
+                            </span>
+                            <span className="text-[var(--text)] truncate">{it.name}</span>
+                            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] text-[10px] shrink-0">
                               {gm.label}
                             </span>
                           </div>
-                          <span className="font-semibold text-zinc-100 tabular-nums shrink-0">
+                          <span className="font-semibold text-[var(--text)] tabular-nums shrink-0">
                             {formatEUR(it.totalPrice)}
                           </span>
                         </div>

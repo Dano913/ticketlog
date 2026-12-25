@@ -1,4 +1,4 @@
-export type TicketTab = 'scan' | 'tickets' | 'fridge' | 'prices' | 'settings';
+export type TicketTab = 'tickets' | 'fridge' | 'prices' | 'settings';
 
 export type GroceryItemGroup =
   | 'comida_base'
