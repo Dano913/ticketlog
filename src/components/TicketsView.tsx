@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ChevronUp,
   Edit3,
+  Image as ImageIcon,
   Loader2,
   Search,
   Trash2,
@@ -20,6 +21,7 @@ import {
   shiftMonth,
   toYearMonth,
 } from '../utils/format';
+import { ReceiptImageModal } from './ReceiptImageModal';
 
 const ScanView = lazy(() =>
   import('./ScanView').then((m) => ({ default: m.ScanView }))
@@ -30,13 +32,14 @@ interface TicketsViewProps {
 }
 
 export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
-  const { state, deleteReceipt } = useTickets();
+  const { state, deleteReceipt, receiptImageIds } = useTickets();
   const [selectedMonth, setSelectedMonth] = useState(() => toYearMonth());
   const [scope, setScope] = useState<'month' | 'all'>('month');
   const [merchantFilter, setMerchantFilter] = useState<string>('ALL');
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingReceipt, setEditingReceipt] = useState<ReceiptRecord | null>(null);
+  const [viewingPhotoReceipt, setViewingPhotoReceipt] = useState<ReceiptRecord | null>(null);
   const scannerRef = useRef<HTMLDivElement>(null);
 
   const monthlySummary = useMemo(() => {
@@ -261,6 +264,17 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
                     <span className="text-sm sm:text-base font-bold text-[var(--accent-text)] tabular-nums mr-1">
                       {formatEUR(rec.total)}
                     </span>
+                    {receiptImageIds.has(rec.id) && (
+                      <button
+                        type="button"
+                        onClick={() => setViewingPhotoReceipt(rec)}
+                        className="w-8 h-8 rounded-[var(--radius-sm)] inline-flex items-center justify-center bg-[var(--active)] border border-[var(--active-border)] text-[var(--accent-text)] hover:opacity-90 cursor-pointer"
+                        title="Ver foto del ticket"
+                        aria-label="Ver foto del ticket"
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setExpandedId(isOpen ? null : rec.id)}
@@ -309,6 +323,18 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
                         </span>
                       </div>
                     ))}
+                    {receiptImageIds.has(rec.id) && (
+                      <div className="py-2 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setViewingPhotoReceipt(rec)}
+                          className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-sm)] bg-[var(--active)] border border-[var(--active-border)] text-[11px] font-semibold text-[var(--accent-text)] cursor-pointer"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          Ver foto del ticket
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -353,6 +379,11 @@ export const TicketsView: React.FC<TicketsViewProps> = ({ onNavigate }) => {
           />
         </Suspense>
       </div>
+
+      <ReceiptImageModal
+        receipt={viewingPhotoReceipt}
+        onClose={() => setViewingPhotoReceipt(null)}
+      />
     </div>
   );
 };

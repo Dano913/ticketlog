@@ -40,9 +40,10 @@ export const SettingsView: React.FC<SettingsViewProps> = () => {
     updateSettings,
     clearDemoData,
     resetAllData,
-    exportBackupJSON,
-    importBackupJSON,
+    exportBackupJSONAsync,
+    importBackupJSONAsync,
     applyImportedState,
+    receiptImageIds,
   } = useTickets();
   const { theme, setTheme } = useTheme();
 
@@ -95,7 +96,7 @@ export const SettingsView: React.FC<SettingsViewProps> = () => {
   };
 
   const handleExportJSON = async () => {
-    const json = exportBackupJSON();
+    const json = await exportBackupJSONAsync();
     const filename = `cesto-backup-${toISODate()}.json`;
     const blob = new Blob([json], { type: 'application/json' });
 
@@ -129,10 +130,16 @@ export const SettingsView: React.FC<SettingsViewProps> = () => {
     e.target.value = '';
     if (!f) return;
     const text = await f.text();
-    const res = importBackupJSON(text);
+    const res = await importBackupJSONAsync(text);
+    const imgSuffix =
+      res.ok && res.importedImages && res.importedImages > 0
+        ? ` (${res.importedImages} foto${res.importedImages === 1 ? '' : 's'} guardada${res.importedImages === 1 ? '' : 's'})`
+        : '';
     setFeedback({
       type: res.ok ? 'ok' : 'err',
-      msg: res.ok ? 'Datos restaurados correctamente.' : res.error ?? 'Error al importar.',
+      msg: res.ok
+        ? `Datos restaurados correctamente${imgSuffix}.`
+        : res.error ?? 'Error al importar.',
     });
   };
 
@@ -368,6 +375,7 @@ export const SettingsView: React.FC<SettingsViewProps> = () => {
           </span>
           <span className="text-[11px] text-[var(--text-dim)] tabular-nums">
             {state.receipts.length} ticket(s)
+            {receiptImageIds.size > 0 ? ` · ${receiptImageIds.size} foto(s)` : ''}
           </span>
         </div>
         <div className="p-4 space-y-3">

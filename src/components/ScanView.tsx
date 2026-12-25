@@ -35,13 +35,14 @@ interface ScanViewProps {
 }
 
 export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt, onDone }) => {
-  const { state, saveReceipt, updateReceipt } = useTickets();
+  const { state, saveReceipt, updateReceipt, saveReceiptImage } = useTickets();
 
   const [scanning, setScanning] = useState(false);
   const [useAI, setUseAI] = useState(false);
   const [scanProgress, setScanProgress] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [pendingImageSource, setPendingImageSource] = useState<File | string | null>(null);
   const [zoomPreview, setZoomPreview] = useState(false);
   const [ocrDebugText, setOcrDebugText] = useState('');
 
@@ -70,6 +71,11 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt, 
         onProgress: (m) => setScanProgress(m),
       });
       setPreviewUrl(url);
+      if (file.type.startsWith('image/')) {
+        setPendingImageSource(file);
+      } else if (url) {
+        setPendingImageSource(url);
+      }
       setOcrDebugText(rawExtractedText ?? '');
       setMerchant(draft.merchant || 'Supermercado');
       setDate(draft.date);
@@ -194,14 +200,21 @@ export const ScanView: React.FC<ScanViewProps> = ({ onNavigate, editingReceipt, 
 
     if (editingReceipt) {
       updateReceipt(editingReceipt.id, payload);
+      if (pendingImageSource) {
+        void saveReceiptImage(editingReceipt.id, pendingImageSource);
+      }
     } else {
-      saveReceipt(payload);
+      const created = saveReceipt(payload);
+      if (pendingImageSource) {
+        void saveReceiptImage(created.id, pendingImageSource);
+      }
     }
     setHasDraft(false);
     setMerchant('');
     setTotal('');
     setItems([]);
     setPreviewUrl(null);
+    setPendingImageSource(null);
     setOcrDebugText('');
     setFeedback({
       type: 'ok',

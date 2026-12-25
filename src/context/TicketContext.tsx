@@ -15,6 +15,17 @@ import type {
   TicketSettings,
 } from '../types/tickets';
 import { addDaysISO, computeSummaryByMonth, toISODate, uid } from '../utils/format';
+import {
+  clearAllReceiptImages,
+  compressImageToDataUrl,
+  deleteReceiptImage as removeStoredReceiptImage,
+  getAllReceiptImages,
+  getReceiptImage as readStoredReceiptImage,
+  listReceiptImageIds,
+  putManyReceiptImages,
+  putReceiptImage,
+  sanitizeReceiptImagesMap,
+} from '../utils/receiptImages';
 import { mergeTicketStates, pullTicketsSync, pushTicketsSync } from '../utils/sync';
 import { SESSION_KEYS, readSessionValue, writeSessionValue } from '../utils/syncCrypto';
 
@@ -52,8 +63,16 @@ interface TicketContextValue {
   clearDemoData: () => void;
   resetAllData: () => void;
   exportBackupJSON: () => string;
+  exportBackupJSONAsync: () => Promise<string>;
   importBackupJSON: (raw: string) => { ok: boolean; error?: string };
+  importBackupJSONAsync: (
+    raw: string
+  ) => Promise<{ ok: boolean; error?: string; importedImages?: number }>;
   applyImportedState: (incoming: TicketAppState) => void;
+  receiptImageIds: Set<string>;
+  saveReceiptImage: (receiptId: string, source: File | Blob | string) => Promise<boolean>;
+  getReceiptImage: (receiptId: string) => Promise<string | null>;
+  deleteReceiptImage: (receiptId: string) => Promise<void>;
 }
 
 const TicketContext = createContext<TicketContextValue | null>(null);
@@ -98,8 +117,19 @@ function loadInitialState(): TicketAppState {
 
 export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<TicketAppState>(loadInitialState);
+  const [receiptImageIds, setReceiptImageIds] = useState<Set<string>>(() => new Set());
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
   const [cloudSyncMessage, setCloudSyncMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void listReceiptImageIds().then((ids) => {
+      if (active) setReceiptImageIds(new Set(ids));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -351,6 +381,40 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, []);
 
+  const saveReceiptImage = useCallback(
+    async (receiptId: string, source: File | Blob | string): Promise<boolean> => {
+      try {
+        const dataUrl = await compressImageToDataUrl(source);
+        const ok = await putReceiptImage(receiptId, dataUrl);
+        if (ok) {
+          setReceiptImageIds((prev) => {
+            const next = new Set(prev);
+            next.add(receiptId);
+            return next;
+          });
+        }
+        return ok;
+      } catch {
+        return false;
+      }
+    },
+    []
+  );
+
+  const getReceiptImage = useCallback((receiptId: string) => {
+    return readStoredReceiptImage(receiptId);
+  }, []);
+
+  const deleteReceiptImage = useCallback(async (receiptId: string) => {
+    await removeStoredReceiptImage(receiptId);
+    setReceiptImageIds((prev) => {
+      if (!prev.has(receiptId)) return prev;
+      const next = new Set(prev);
+      next.delete(receiptId);
+      return next;
+    });
+  }, []);
+
   const deleteReceipt = useCallback((id: string) => {
     setState((prev) => {
       const nextReceipts = prev.receipts.filter((r) => r.id !== id);
@@ -362,7 +426,8 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         summaryByMonth: computeSummaryByMonth(nextReceipts),
       };
     });
-  }, []);
+    void deleteReceiptImage(id);
+  }, [deleteReceiptImage]);
 
   const updatePantryItemStatus = useCallback(
     (receiptId: string, itemId: string, status: PantryStatus) => {
@@ -443,6 +508,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         visionApiKey: prev.settings.visionApiKey,
       },
     }));
+    void clearAllReceiptImages().then(() => setReceiptImageIds(new Set()));
   }, []);
 
   const exportBackupJSON = useCallback(() => {
@@ -459,14 +525,39 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return JSON.stringify(safe, null, 2);
   }, []);
 
+  const exportBackupJSONAsync = useCallback(async () => {
+    const safe: TicketAppState & { receiptImages?: Record<string, string> } = {
+      ...stateRef.current,
+      summaryByMonth: computeSummaryByMonth(stateRef.current.receipts),
+      settings: {
+        ...stateRef.current.settings,
+        githubToken: undefined,
+        gistId: undefined,
+        visionApiKey: undefined,
+      },
+    };
+    const allImages = await getAllReceiptImages();
+    const validIds = new Set(stateRef.current.receipts.map((r) => r.id));
+    const attached: Record<string, string> = {};
+    for (const [id, dataUrl] of Object.entries(allImages)) {
+      if (validIds.has(id)) attached[id] = dataUrl;
+    }
+    if (Object.keys(attached).length > 0) {
+      safe.receiptImages = attached;
+    }
+    return JSON.stringify(safe, null, 2);
+  }, []);
+
   const applyImportedState = useCallback((incoming: TicketAppState) => {
+    const cleanIncoming = { ...incoming } as TicketAppState & { receiptImages?: unknown };
+    delete cleanIncoming.receiptImages;
     setState((prev) => ({
-      ...incoming,
+      ...cleanIncoming,
       module: 'tickets',
       updatedAt: Date.now(),
-      summaryByMonth: computeSummaryByMonth(incoming.receipts),
+      summaryByMonth: computeSummaryByMonth(cleanIncoming.receipts),
       settings: {
-        ...incoming.settings,
+        ...cleanIncoming.settings,
         githubToken: undefined,
         gistId: undefined,
         visionApiKey: prev.settings.visionApiKey,
@@ -490,6 +581,31 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [applyImportedState]
   );
 
+  const importBackupJSONAsync = useCallback(
+    async (
+      raw: string
+    ): Promise<{ ok: boolean; error?: string; importedImages?: number }> => {
+      try {
+        const parsed = JSON.parse(raw) as TicketAppState & { receiptImages?: unknown };
+        if (!parsed || !Array.isArray(parsed.receipts)) {
+          return { ok: false, error: 'El JSON no tiene formato válido de TicketLog.' };
+        }
+        applyImportedState(parsed);
+        const imagesMap = sanitizeReceiptImagesMap(parsed.receiptImages);
+        let importedImages = 0;
+        if (Object.keys(imagesMap).length > 0) {
+          importedImages = await putManyReceiptImages(imagesMap);
+          const ids = await listReceiptImageIds();
+          setReceiptImageIds(new Set(ids));
+        }
+        return { ok: true, importedImages };
+      } catch {
+        return { ok: false, error: 'No se pudo leer el archivo JSON.' };
+      }
+    },
+    [applyImportedState]
+  );
+
   return (
     <TicketContext.Provider
       value={{
@@ -506,8 +622,14 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         clearDemoData,
         resetAllData,
         exportBackupJSON,
+        exportBackupJSONAsync,
         importBackupJSON,
+        importBackupJSONAsync,
         applyImportedState,
+        receiptImageIds,
+        saveReceiptImage,
+        getReceiptImage,
+        deleteReceiptImage,
       }}
     >
       {children}

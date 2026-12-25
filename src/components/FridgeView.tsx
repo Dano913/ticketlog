@@ -1,7 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { Check, Clock, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Clock, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { useTickets } from '../context/TicketContext';
-import { computeReplenishmentSuggestions, formatEUR, toISODate } from '../utils/format';
+import type { ReceiptRecord } from '../types/tickets';
+import {
+  computeReplenishmentSuggestions,
+  formatEUR,
+  formatShortDate,
+  toISODate,
+} from '../utils/format';
+import { ReceiptImageModal } from './ReceiptImageModal';
 
 interface ShoppingListItem {
   id: string;
@@ -22,11 +29,44 @@ function loadShoppingList(): ShoppingListItem[] {
 }
 
 export const FridgeView: React.FC = () => {
-  const { state } = useTickets();
+  const { state, receiptImageIds, getReceiptImage } = useTickets();
   const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>(loadShoppingList);
   const [manualItem, setManualItem] = useState('');
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [viewingPhotoReceipt, setViewingPhotoReceipt] = useState<ReceiptRecord | null>(null);
   const todayISO = toISODate();
+
+  const receiptsWithPhotos = useMemo(
+    () =>
+      state.receipts
+        .filter((r) => receiptImageIds.has(r.id))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [state.receipts, receiptImageIds]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadMissing = async () => {
+      const entries: Array<[string, string]> = [];
+      for (const rec of receiptsWithPhotos) {
+        if (thumbs[rec.id]) continue;
+        const url = await getReceiptImage(rec.id);
+        if (url) entries.push([rec.id, url]);
+      }
+      if (!cancelled && entries.length > 0) {
+        setThumbs((prev) => {
+          const next = { ...prev };
+          for (const [id, url] of entries) next[id] = url;
+          return next;
+        });
+      }
+    };
+    void loadMissing();
+    return () => {
+      cancelled = true;
+    };
+  }, [receiptsWithPhotos, getReceiptImage, thumbs]);
 
   const persistShoppingList = (next: ShoppingListItem[]) => {
     setShoppingList(next);
@@ -82,7 +122,8 @@ export const FridgeView: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Lista de la compra (arriba en móvil) */}
       <section className="lg:col-span-5 lg:order-2 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3.5 h-fit">
         <div className="flex items-center justify-between gap-2">
@@ -304,6 +345,66 @@ export const FridgeView: React.FC = () => {
           </div>
         )}
       </section>
+      </div>
+
+      {/* Galería de fotos guardadas de tickets */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-dim)] flex items-center gap-1.5">
+            <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+            Fotos de tickets ({receiptsWithPhotos.length})
+          </h3>
+        </div>
+
+        {receiptsWithPhotos.length === 0 ? (
+          <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] px-4 py-4 text-xs text-[var(--text-dim)]">
+            Aún no hay fotos guardadas. Al escanear un ticket o importar un JSON con fotos aparecerán aquí.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            {receiptsWithPhotos.map((rec) => {
+              const src = thumbs[rec.id];
+              return (
+                <button
+                  key={rec.id}
+                  type="button"
+                  onClick={() => setViewingPhotoReceipt(rec)}
+                  className="group rounded-[var(--radius)] border border-[var(--border)] hover:border-[var(--active-border)] bg-[var(--surface)] overflow-hidden text-left transition-colors cursor-pointer"
+                >
+                  <div className="aspect-[3/4] w-full bg-[var(--bg)] flex items-center justify-center overflow-hidden">
+                    {src ? (
+                      <img
+                        src={src}
+                        alt={`Ticket ${rec.merchant}`}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform"
+                      />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-[var(--text-dim)]" />
+                    )}
+                  </div>
+                  <div className="p-2 border-t border-[var(--border)]">
+                    <p className="text-xs font-semibold text-[var(--text)] truncate">
+                      {rec.merchant}
+                    </p>
+                    <div className="flex items-center justify-between gap-1 mt-0.5 text-[10px] tabular-nums">
+                      <span className="text-[var(--text-dim)]">{formatShortDate(rec.date)}</span>
+                      <span className="font-semibold text-[var(--accent-text)]">
+                        {formatEUR(rec.total)}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <ReceiptImageModal
+        receipt={viewingPhotoReceipt}
+        onClose={() => setViewingPhotoReceipt(null)}
+      />
     </div>
   );
 };
