@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Image as ImageIcon,
+  Package,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useTickets } from '../context/TicketContext';
 import type { ReceiptRecord } from '../types/tickets';
 import {
   computeReplenishmentSuggestions,
   formatEUR,
   formatShortDate,
+  normalizeProductName,
   toISODate,
 } from '../utils/format';
 import { ReceiptImageModal } from './ReceiptImageModal';
@@ -33,9 +44,85 @@ export const FridgeView: React.FC = () => {
   const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>(loadShoppingList);
   const [manualItem, setManualItem] = useState('');
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState('');
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [viewingPhotoReceipt, setViewingPhotoReceipt] = useState<ReceiptRecord | null>(null);
   const todayISO = toISODate();
+
+  const catalogProducts = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        displayName: string;
+        dates: Set<string>;
+        lastDate: string;
+        lastMerchant: string;
+        lastPrice: number;
+      }
+    >();
+    const sortedReceipts = [...state.receipts].sort((a, b) => a.date.localeCompare(b.date));
+    for (const rec of sortedReceipts) {
+      for (const it of rec.items) {
+        const key = it.normalizedName || normalizeProductName(it.name);
+        if (!key) continue;
+        let entry = map.get(key);
+        if (!entry) {
+          entry = {
+            key,
+            displayName: it.name,
+            dates: new Set<string>(),
+            lastDate: rec.date,
+            lastMerchant: rec.merchant,
+            lastPrice: it.totalPrice,
+          };
+          map.set(key, entry);
+        }
+        entry.dates.add(rec.date);
+        if (rec.date >= entry.lastDate) {
+          entry.displayName = it.name;
+          entry.lastDate = rec.date;
+          entry.lastMerchant = rec.merchant;
+          entry.lastPrice = it.totalPrice;
+        }
+      }
+    }
+    return [...map.values()]
+      .map((e) => ({
+        key: e.key,
+        displayName: e.displayName,
+        purchaseCount: e.dates.size,
+        lastDate: e.lastDate,
+        lastMerchant: e.lastMerchant,
+        lastPrice: e.lastPrice,
+      }))
+      .sort(
+        (a, b) =>
+          b.purchaseCount - a.purchaseCount ||
+          b.lastDate.localeCompare(a.lastDate) ||
+          a.displayName.localeCompare(b.displayName)
+      );
+  }, [state.receipts]);
+
+  const manualAutocomplete = useMemo(() => {
+    const q = manualItem.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return catalogProducts
+      .filter((p) => p.displayName.toLowerCase().includes(q) || p.key.includes(q))
+      .slice(0, 5);
+  }, [catalogProducts, manualItem]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    if (!q) return catalogProducts;
+    return catalogProducts.filter(
+      (p) =>
+        p.displayName.toLowerCase().includes(q) ||
+        p.key.includes(q) ||
+        p.lastMerchant.toLowerCase().includes(q)
+    );
+  }, [catalogProducts, catalogQuery]);
 
   const receiptsWithPhotos = useMemo(
     () =>
@@ -163,6 +250,32 @@ export const FridgeView: React.FC = () => {
             <Plus className="w-4 h-4" />
           </button>
         </form>
+
+        {manualAutocomplete.length > 0 && (
+          <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] divide-y divide-[var(--border)] overflow-hidden">
+            {manualAutocomplete.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => {
+                  addToShoppingList(
+                    p.displayName,
+                    `${p.lastMerchant} · ~${formatEUR(p.lastPrice)}`
+                  );
+                  setManualItem('');
+                }}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+              >
+                <span className="text-xs font-medium text-[var(--text)] truncate">
+                  {p.displayName}
+                </span>
+                <span className="text-[11px] text-[var(--accent-text)] font-semibold tabular-nums shrink-0">
+                  {formatEUR(p.lastPrice)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {shoppingList.length === 0 ? (
           <p className="text-xs text-[var(--text-dim)] py-5 text-center">
@@ -342,6 +455,91 @@ export const FridgeView: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Catálogo desplegable con todos los productos de tus tickets */}
+        {catalogProducts.length > 0 && (
+          <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowCatalog((v) => !v)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-2)]/50 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+                <Package className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                Todos tus productos ({catalogProducts.length})
+              </span>
+              {showCatalog ? (
+                <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />
+              )}
+            </button>
+
+            {showCatalog && (
+              <div className="border-t border-[var(--border)] p-3 space-y-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-dim)] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={catalogQuery}
+                    onChange={(e) => setCatalogQuery(e.target.value)}
+                    placeholder="Buscar entre tus productos..."
+                    className="w-full h-9 rounded-[var(--radius-sm)] bg-[var(--bg)] border border-[var(--border)] pl-8 pr-3 text-xs text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+
+                {filteredCatalog.length === 0 ? (
+                  <p className="text-xs text-[var(--text-dim)] py-3 text-center">
+                    Sin resultados para "{catalogQuery}".
+                  </p>
+                ) : (
+                  <div className="max-h-80 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] divide-y divide-[var(--border)]">
+                    {filteredCatalog.map((p) => {
+                      const inList = shoppingList.some(
+                        (x) =>
+                          x.name.toLowerCase() === p.displayName.toLowerCase() && !x.checked
+                      );
+                      return (
+                        <div
+                          key={p.key}
+                          className="px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--text)] truncate">
+                              {p.displayName}
+                            </p>
+                            <p className="text-[10px] text-[var(--text-dim)] tabular-nums">
+                              {p.lastMerchant} · {formatShortDate(p.lastDate)} ·{' '}
+                              {formatEUR(p.lastPrice)}
+                              {p.purchaseCount > 1 ? ` · ${p.purchaseCount}×` : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToShoppingList(
+                                p.displayName,
+                                `${p.lastMerchant} · ~${formatEUR(p.lastPrice)}`
+                              )
+                            }
+                            disabled={inList}
+                            className={`px-2.5 h-7 rounded-[var(--radius-sm)] text-[11px] font-semibold shrink-0 transition-colors cursor-pointer border ${
+                              inList
+                                ? 'bg-[var(--active)] border-[var(--active-border)] text-[var(--accent-text)] cursor-default'
+                                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--active-border)] hover:text-[var(--accent-text)]'
+                            }`}
+                          >
+                            {inList ? 'En lista' : '+ Lista'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </section>
