@@ -35,6 +35,16 @@ interface TicketContextValue {
     items: ReceiptLineItem[];
     notes?: string;
   }) => ReceiptRecord;
+  updateReceipt: (
+    id: string,
+    input: {
+      merchant: string;
+      date: string;
+      total: number;
+      items: ReceiptLineItem[];
+      notes?: string;
+    }
+  ) => void;
   deleteReceipt: (id: string) => void;
   updatePantryItemStatus: (receiptId: string, itemId: string, status: PantryStatus) => void;
   adjustPantryExpiryDays: (receiptId: string, itemId: string, deltaDays: number) => void;
@@ -303,6 +313,44 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return rec;
   }, []);
 
+  const updateReceipt: TicketContextValue['updateReceipt'] = useCallback((id, input) => {
+    const cleanMerchant = input.merchant.trim() || 'Supermercado';
+    const hydratedItems: ReceiptLineItem[] = input.items.map((it) => ({
+      ...it,
+      id: it.id || uid('item'),
+      estimatedExpiryDate:
+        it.isFresh && it.shelfLifeDays
+          ? addDaysISO(input.date, it.shelfLifeDays)
+          : it.estimatedExpiryDate,
+      pantryStatus: it.isFresh ? it.pantryStatus ?? 'fresh' : undefined,
+    }));
+    const itemsSum = Number(
+      hydratedItems.reduce((acc, i) => acc + Number(i.totalPrice || 0), 0).toFixed(2)
+    );
+    const total = Number((input.total > 0 ? input.total : itemsSum).toFixed(2));
+
+    setState((prev) => {
+      const nextReceipts = prev.receipts.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              merchant: cleanMerchant,
+              date: input.date,
+              total,
+              items: hydratedItems,
+              notes: input.notes?.trim() || undefined,
+            }
+          : r
+      );
+      return {
+        ...prev,
+        updatedAt: Date.now(),
+        receipts: nextReceipts,
+        summaryByMonth: computeSummaryByMonth(nextReceipts),
+      };
+    });
+  }, []);
+
   const deleteReceipt = useCallback((id: string) => {
     setState((prev) => {
       const nextReceipts = prev.receipts.filter((r) => r.id !== id);
@@ -450,6 +498,7 @@ export const TicketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         cloudSyncMessage,
         syncCloud,
         saveReceipt,
+        updateReceipt,
         deleteReceipt,
         updatePantryItemStatus,
         adjustPantryExpiryDays,
