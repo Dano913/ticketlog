@@ -5,12 +5,12 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0b0e14;
-  --surface: #11151d;
-  --surface-2: #171c26;
-  --surface-3: #1e2533;
-  --border: #1e2632;
-  --border-strong: #3f4d62;
+  --bg: #080604;
+  --surface: #100c09;
+  --surface-2: #17110d;
+  --surface-3: #201812;
+  --border: #251b14;
+  --border-strong: #423023;
 
   --text: #eef2f8;
   --text-muted: #9aa7b9;

@@ -28,8 +28,8 @@ export default defineConfig({
         short_name: 'Market',
         description:
           'Escanea tickets de supermercado, gestiona tu lista de compra, compara precios y sincroniza con Personal OS.',
-        theme_color: '#0b0e14',
-        background_color: '#0b0e14',
+        theme_color: '#080604',
+        background_color: '#080604',
         display: 'standalone',
         orientation: 'any',
         lang: 'es',
