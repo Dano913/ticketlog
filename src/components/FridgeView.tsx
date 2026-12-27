@@ -356,7 +356,7 @@ export const FridgeView: React.FC = () => {
             </p>
             <p className="text-xs text-[var(--text-dim)]">
               {suggestions.length === 0
-                ? 'Cuando un producto aparezca en al menos 2 tickets distintos, Cesto calculará cada cuántos días lo compras.'
+                ? 'Cuando un producto aparezca en al menos 2 tickets distintos, Market calculará cada cuántos días lo compras.'
                 : `Tienes ${suggestions.length} productos recurrentes con margen.`}
             </p>
             {hiddenCount > 0 && (

@@ -12,7 +12,7 @@ cp -r dist/. "$TMP_DIR"/
 cd "$TMP_DIR"
 git init -b gh-pages >/dev/null
 git add -A
-git commit -m "Deploy TicketLog to GitHub Pages ($(date '+%Y-%m-%d %H:%M'))" >/dev/null
-git push --force "https://github.com/Dano913/ticketlog.git" gh-pages
+git commit -m "Deploy Market to GitHub Pages ($(date '+%Y-%m-%d %H:%M'))" >/dev/null
+git push --force "git@github.com:Dano913/ticketlog.git" gh-pages
 
-echo "OK: TicketLog publicado en GitHub Pages (https://dano913.github.io/ticketlog/)"
+echo "OK: Market publicado en GitHub Pages (https://dano913.github.io/ticketlog/)"

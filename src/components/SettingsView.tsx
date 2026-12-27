@@ -85,7 +85,7 @@ export const SettingsView: React.FC = () => {
 
   const handleExportJSON = async () => {
     const json = await exportBackupJSONAsync();
-    const filename = `cesto-backup-${toISODate()}.json`;
+    const filename = `market-backup-${toISODate()}.json`;
     const blob = new Blob([json], { type: 'application/json' });
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {

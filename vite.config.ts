@@ -10,7 +10,13 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['cesto-cart-192.png', 'cesto-cart-512.png', 'cesto-cart-maskable-512.png', 'cesto-cart-apple.png'],
+      includeAssets: [
+        'icons/icon.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon-maskable-512.png',
+        'icons/apple-touch-icon.png',
+      ],
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
@@ -18,29 +24,30 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
       manifest: {
-        name: 'Cesto — Tickets, Nevera y Precios',
-        short_name: 'Cesto',
-        description: 'Escanea tickets de supermercado, controla caducidades de tu nevera, compara precios y sincroniza con Velt vía GitHub Gist.',
-        theme_color: '#0a0a0a',
-        background_color: '#0a0a0a',
+        name: 'Market — Tickets, Lista y Precios',
+        short_name: 'Market',
+        description:
+          'Escanea tickets de supermercado, gestiona tu lista de compra, compara precios y sincroniza con Personal OS.',
+        theme_color: '#0b0e14',
+        background_color: '#0b0e14',
         display: 'standalone',
         orientation: 'any',
         lang: 'es',
         icons: [
           {
-            src: 'cesto-cart-192.png?v=2',
+            src: 'icons/icon-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'cesto-cart-512.png?v=2',
+            src: 'icons/icon-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'cesto-cart-maskable-512.png?v=2',
+            src: 'icons/icon-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

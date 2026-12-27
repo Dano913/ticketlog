@@ -1,4 +1,4 @@
-# TicketLog — Mini-app de Tickets, Nevera y Precios
+# Market — Mini-app de Tickets, Lista y Precios
 
 Mini-aplicación PWA independiente (PC + Móvil) alojada en **GitHub Pages** (`https://dano913.github.io/ticketlog/`).
 Forma parte del ecosistema modular conectado mediante un **único GitHub Gist privado**:

@@ -112,7 +112,7 @@ const PriceEvolutionChart: React.FC<{ observations: ProductObservation[] }> = ({
       <div className="w-full">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none">
           <defs>
-            <linearGradient id="cestoPriceArea" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="marketPriceArea" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
               <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.01" />
             </linearGradient>
@@ -141,7 +141,7 @@ const PriceEvolutionChart: React.FC<{ observations: ProductObservation[] }> = ({
             </g>
           ))}
 
-          {areaPath && <path d={areaPath} fill="url(#cestoPriceArea)" />}
+          {areaPath && <path d={areaPath} fill="url(#marketPriceArea)" />}
           {coords.length > 1 && (
             <path
               d={linePath}
