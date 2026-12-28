@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es" class="dark" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#080604" />
+    <meta
+      name="description"
+      content="Market — Escáner de tickets, lista de compra y radar de precios sincronizado con Personal OS."
+    />
+    <title>Market — Tickets, Lista &amp; Precios</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cesto_theme');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          var root = document.documentElement;
+          root.dataset.theme = theme;
+          root.classList.toggle('dark', theme === 'dark');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f6f9' : '#080604');
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-B-043Bl-.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Di1gzhcc.css">
+  <link rel="manifest" href="./manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="./registerSW.js"></script></head>
+  <body class="bg-[var(--bg)] text-[var(--text)] antialiased">
+    <div id="root"></div>
+  </body>
+</html>
